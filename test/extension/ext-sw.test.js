@@ -1,0 +1,138 @@
+// Service-worker side with a fake chrome.*: offscreen lifecycle, session API, port protocol, SW-restart recovery.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+function fakeChrome() {
+  const sess = {}; const local = {};
+  const c = {
+    docs: 0, created: 0, closed: 0,
+    storage: {
+      session: { get: async (k) => ({ [k]: sess[k] }), set: async (o) => Object.assign(sess, o), remove: async (k) => { delete sess[k]; } },
+      local: { get: async (k) => ({ [k]: local[k] }), set: async (o) => Object.assign(local, o) },
+    },
+    runtime: {
+      id: 'abc', getManifest: () => ({ name: 'x' }), getURL: (p) => `chrome-extension://abc/${p}`,
+      getContexts: async () => (c.docs ? [{}] : []),
+    },
+    offscreen: {
+      createDocument: async (o) => { await new Promise((r) => setImmediate(r)); if (c.docs) throw new Error('Only a single offscreen document may be created.'); c.docs = 1; c.created++; c.lastCreate = o; },
+      closeDocument: async () => { c.docs = 0; c.closed++; },
+    },
+    tabs: { query: async () => [{ id: 1, url: 'https://example.com/' }], sendMessage: async () => ({ ok: true, info: 'hi' }) },
+    _sess: sess,
+  };
+  return c;
+}
+const fakePort = (name) => {
+  const p = { name, sent: [], msgL: [], discL: [], onMessage: { addListener: (f) => p.msgL.push(f) }, onDisconnect: { addListener: (f) => p.discL.push(f) }, postMessage: (m) => p.sent.push(m) };
+  p.emit = async (m) => { p.msgL.forEach((f) => f(m)); for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+  return p;
+};
+const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+
+globalThis.chrome = fakeChrome();
+const session = await import('../../extension/background/session.js');
+const host = await import('../../extension/background/offscreen-host.js');
+
+test('concurrent ensure() creates exactly one WEB_RTC document', async () => {
+  await Promise.all([host.ensure(), host.ensure(), host.ensure()]);
+  assert.equal(chrome.created, 1);
+  assert.deepEqual(chrome.lastCreate.reasons, ['WEB_RTC']);
+  assert.equal(chrome.lastCreate.url, 'offscreen/offscreen.html');
+  await host.ensure();
+  assert.equal(chrome.created, 1);
+  await host.close();
+  assert.equal(chrome.docs, 0);
+});
+
+test('start -> hello gets init; phase reports mirror to storage; popup port gets status', async () => {
+  const r = await session.start();
+  assert.equal(r.ok, true);
+  assert.equal(r.status.phase, 'waiting');
+  assert.equal(chrome.docs, 1);
+  assert.match(r.status.url, /^https:\/\/phone-remote\.phone-remote-extension\.workers\.dev\/#r=[\w-]{22}&k=[\w-]{43}$/);
+  const popup = fakePort('popup'); session.onPort(popup); await settle();
+  assert.equal(popup.sent[0].status.phase, 'waiting');
+  const off = fakePort('offscreen'); session.onPort(off);
+  await off.emit({ kind: 'hello' });
+  const init = off.sent.find((m) => m.kind === 'init');
+  assert.equal(init.room, chrome._sess.session.room);
+  assert.equal(init.config.signalUrl, 'wss://phone-remote-signal.phone-remote-extension.workers.dev');
+  await off.emit({ kind: 'phase', phase: 'dormant', room: 'someOtherRoom0000000000' }); // another session's report
+  assert.equal(chrome._sess.session.phase, 'waiting');
+  await off.emit({ kind: 'phase', phase: 'connected' }); // no room at all: ignored too
+  assert.equal(chrome._sess.session.phase, 'waiting');
+  await off.emit({ kind: 'diag', local: { host: 9 }, selected: null, room: 'someOtherRoom0000000000' });
+  assert.equal(chrome._sess.session.diag, null);
+  await off.emit({ kind: 'phase', phase: 'connected', room: init.room });
+  assert.equal(chrome._sess.session.phase, 'connected');
+  assert.equal(popup.sent.at(-1).status.phase, 'connected');
+  await off.emit({ kind: 'diag', local: { host: 1 }, selected: { local: 'host', remote: 'host', rttMs: 3 }, room: init.room });
+  assert.equal(chrome._sess.session.diag.selected.rttMs, 3);
+});
+
+test('SW restart: recover() re-creates a missing offscreen doc; hello re-sends init for the same session', async () => {
+  const before = chrome._sess.session.room;
+  chrome.docs = 0; // offscreen vanished
+  await session.recover();
+  assert.equal(chrome.docs, 1);
+  const off2 = fakePort('offscreen'); session.onPort(off2);
+  await off2.emit({ kind: 'hello' });
+  assert.equal(off2.sent.find((m) => m.kind === 'init').room, before);
+});
+
+test('cmd from offscreen is routed and acked back on the same port', async () => {
+  const off = fakePort('offscreen'); session.onPort(off);
+  await off.emit({ kind: 'cmd', id: 'c1', action: 'media.toggle', args: {} });
+  assert.deepEqual(off.sent.at(-1), { kind: 'ack', id: 'c1', ok: true, error: undefined, info: 'hi' });
+  chrome.tabs.query = async () => [{ id: 1, url: 'chrome://extensions' }];
+  await off.emit({ kind: 'cmd', id: 'c2', action: 'media.toggle', args: {} });
+  assert.equal(off.sent.at(-1).error, 'restricted_page');
+});
+
+test('dormant: offscreen closed, record kept, resume brings it back with the same room', async () => {
+  const off = fakePort('offscreen'); session.onPort(off);
+  const room = chrome._sess.session.room;
+  await off.emit({ kind: 'phase', phase: 'dormant', room });
+  assert.equal(chrome.docs, 0);
+  assert.equal(chrome._sess.session.phase, 'dormant');
+  await off.emit({ kind: 'phase', phase: 'connected', room }); // stale report ignored
+  assert.equal(chrome._sess.session.phase, 'dormant');
+  const r = await session.resume();
+  assert.equal(r.status.phase, 'waiting');
+  assert.equal(r.status.room, room);
+  assert.equal(chrome.docs, 1);
+});
+
+test('newQr rotates room and k and re-inits the offscreen doc; end wipes everything', async () => {
+  const off = fakePort('offscreen'); session.onPort(off);
+  const old = { ...chrome._sess.session };
+  const r = await session.newQr();
+  assert.notEqual(r.status.room, old.room);
+  assert.notEqual(chrome._sess.session.k, old.k);
+  assert.equal(off.sent.at(-1).kind, 'init');
+  assert.equal(off.sent.at(-1).room, r.status.room);
+  const e = await session.end();
+  assert.equal(e.status.phase, 'idle');
+  assert.equal(chrome._sess.session, undefined);
+  assert.equal(chrome.docs, 0);
+  assert.equal(off.sent.at(-1).kind, 'end');
+  assert.equal((await session.newQr()).ok, false);
+  assert.equal((await session.resume()).ok, false);
+});
+
+test('orphaned offscreen doc (no session) is told to end and closed', async () => {
+  await host.ensure();
+  const off = fakePort('offscreen'); session.onPort(off);
+  await off.emit({ kind: 'hello' });
+  assert.equal(off.sent.at(-1).kind, 'end');
+  assert.equal(chrome.docs, 0);
+});
+
+test('dev overrides apply to unpacked builds only', async () => {
+  await session.setDevOverrides({ env: 'dev' });
+  assert.equal((await session.status()).signalUrl, 'ws://localhost:8787');
+  chrome.runtime.getManifest = () => ({ update_url: 'x' });
+  assert.equal((await session.setDevOverrides({ env: 'prod' })).ok, false);
+  assert.equal((await session.status()).signalUrl, 'wss://phone-remote-signal.phone-remote-extension.workers.dev');
+});
