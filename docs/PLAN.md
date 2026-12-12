@@ -507,7 +507,7 @@ Also holds `ICE_SERVERS`.
 
 ```
 session1/
-├── README.md  PLAN.md  TESTING.md  .gitignore (+ dist/, .wrangler/, node_modules/, test-pages/media/)
+├── README.md  PLAN.md  TESTING.md  .gitignore (+ dist/, .wrangler/, node_modules/, test/pages/media/)
 ├── package.json                 # root, "type":"module"; devDeps: wrangler (pinned); scripts below
 ├── shared/                      # CANONICAL shared ESM (no DOM/Node-only APIs; WebCrypto OK)
 │   ├── protocol.js              # DataChannel protocol + actions
@@ -536,7 +536,7 @@ session1/
 │   ├── protocol.test.js  pairing.test.js  signal.test.js  textdiff.test.js
 │   ├── content-logic.test.js    # node:vm + DOM stubs (scroll target, media scoring, focus order)
 │   └── shared-sync.test.js
-├── test-pages/                  # media.html, typing.html, scroll.html (local dev only)
+├── test/pages/                  # media.html, typing.html, scroll.html (local dev only)
 ├── store/                       # listing.md, permission-justifications.md, screenshots/
 └── scripts/
     ├── check.sh                 # sync check, node --check, manifest JSON, forbidden-API grep, tests, no-.github guard
@@ -693,9 +693,9 @@ Interfaces:
 
 **T7. Popup** (`popup/*`). Start/End/Resume/New QR; canvas QR; phase display; P2P diagnostics; the "Anyone who sees this QR…" notice; dev overrides panel only for unpacked builds. *Acceptance:* the QR scans to the correct URL; the popup reflects every phase within 300 ms; no inline scripts.
 
-**T8. Generic media** (`content/core.js`, `content/media-generic.js`, `background/router.js`, `background/targets.js`, `phone/media.js`). *Acceptance:* as in the original plan. Every action works on `test-pages/media.html` and an iframe-embedded video; state syncs within 1 s; `restricted_page` and `needs_permission` toasts appear.
+**T8. Generic media** (`content/core.js`, `content/media-generic.js`, `background/router.js`, `background/targets.js`, `phone/media.js`). *Acceptance:* as in the original plan. Every action works on `test/pages/media.html` and an iframe-embedded video; state syncs within 1 s; `restricted_page` and `needs_permission` toasts appear.
 
-**T9. Scroll** (`content/scroll.js`, `phone/scroll.js`). *Acceptance:* window, inner container, chaining, fling and stop work on `test-pages/scroll.html`, Gmail and Reddit; the `findScrollTarget` unit test passes.
+**T9. Scroll** (`content/scroll.js`, `phone/scroll.js`). *Acceptance:* window, inner container, chaining, fling and stop work on `test/pages/scroll.html`, Gmail and Reddit; the `findScrollTarget` unit test passes.
 
 **T10. Typing** (`content/keyboard.js`, `phone/keyboard.js`, `phone/textdiff.js`). *Acceptance:* checklist D passes; `textdiff` tests pass (append, mid-replace, delete, emoji, empty).
 

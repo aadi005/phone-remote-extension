@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Remote typing test page</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 12px; }
+  label { display: block; margin: 16px 0 4px; font-weight: 600; }
+  input, textarea, [contenteditable], iframe { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border: 1px solid #888; border-radius: 6px; }
+  [contenteditable] { min-height: 3em; }
+  iframe { height: 90px; padding: 0; }
+  #log { font: 12px monospace; background: #eee; padding: 8px; min-height: 2em; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Typing test page</h1>
+<label for="plain">Plain input</label>
+<input id="plain" type="text" placeholder="plain input">
+<label for="area">Textarea</label>
+<textarea id="area" rows="3"></textarea>
+<label for="ce">Contenteditable</label>
+<div id="ce" contenteditable="true"></div>
+<label for="react">React-style controlled input (rejects a plain .value= without an input event)</label>
+<input id="react" type="text" placeholder="controlled">
+<p>State: <code id="react-state"></code> &nbsp; Display: <code id="react-shown"></code></p>
+<label for="q">Form: Enter submits (see log)</label>
+<form id="form"><input id="q" name="q" type="text" placeholder="type, then Enter"></form>
+<label for="pw">Password</label>
+<input id="pw" type="password">
+<label>Iframe with an input</label>
+<iframe id="frame" srcdoc="<!doctype html><meta charset=utf-8><body style='margin:8px;font:16px system-ui'>In the iframe: <input id='inner' type='text' style='width:70%'>"></iframe>
+<label>Log</label>
+<div id="log"></div>
+<script>
+  const log = (m) => { document.getElementById('log').textContent = m + '\n' + document.getElementById('log').textContent; };
+
+  // React-style controlled input: like React, install an instance-level value property that records what was last
+  // assigned (the "value tracker"). The input event handler only updates state when the real value differs from the
+  // tracker, so `el.value = 'x'` (instance setter updates the tracker) is ignored and the render reverts it, while
+  // HTMLInputElement.prototype's setter (what keyboard.js uses) followed by an input event is accepted.
+  (() => {
+    const el = document.getElementById('react');
+    const stateEl = document.getElementById('react-state');
+    const shown = document.getElementById('react-shown');
+    const protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    let tracked = '';
+    let state = '';
+    Object.defineProperty(el, 'value', {
+      configurable: true,
+      get() { return protoDesc.get.call(el); },
+      set(v) { tracked = String(v); protoDesc.set.call(el, v); },
+    });
+    const render = () => {
+      protoDesc.set.call(el, state); tracked = state; // controlled: the DOM always shows state
+      stateEl.textContent = JSON.stringify(state);
+      shown.textContent = JSON.stringify(protoDesc.get.call(el));
+    };
+    el.addEventListener('input', () => {
+      const real = protoDesc.get.call(el);
+      if (real === tracked) { render(); return; } // tracker says nothing changed: ignore (and revert)
+      state = real;
+      render();
+    });
+    render();
+  })();
+
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    log('submitted: ' + JSON.stringify(document.getElementById('q').value));
+  });
+  for (const id of ['plain', 'area', 'ce', 'q']) {
+    document.getElementById(id).addEventListener('keydown', (e) => { if (e.key !== 'Shift') log('keydown ' + id + ' ' + e.key + (e.isTrusted ? '' : ' (synthetic)')); });
+  }
+</script>
+</body>
+</html>

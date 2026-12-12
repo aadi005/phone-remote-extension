@@ -1,6 +1,6 @@
 // DataChannel mutual authentication (PLAN 3.3). Pure state machine: no DOM, no timers of its own.
 //
-// Wire sequence (identical on both sides; the phone side in web/ must implement the same):
+// Wire sequence (identical on both sides; the phone side in phone/ must implement the same):
 //   1. On channel open both sides send  {type:'auth', payload:{nonce}}        (16 random bytes, b64url)
 //   2. On receiving the peer's auth, each side replies {type:'proof', payload:{mac}} with
 //        mac = dcProof(k, room, myRole, myNonce, peerNonce)
