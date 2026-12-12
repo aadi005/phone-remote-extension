@@ -1,0 +1,18 @@
+# Applies to Cloudflare Workers static assets (served from phone/) and `wrangler dev`.
+# No inline scripts or styles: tab modules must not use style="" attributes or <style> blocks
+# (element.style.x = ... from JS is fine).
+# connect-src lists only the signaling hosts: the prod Worker and local dev signaling (ws://localhost:8787).
+# connect-src also has 'self': the service worker's own fetches (precache in phone/sw.js) are governed by the CSP of
+# the /sw.js response. A dedicated /sw.js rule would not help: Cloudflare ADDS the headers of every matching rule
+# (same-named values are combined), so /sw.js would still carry the /* policy and the browser enforces both.
+# One policy with 'self' is the simplest correct fix; the page itself makes no same-origin fetch/XHR calls.
+# WebRTC (STUN/DataChannel) is not governed by CSP.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' wss://phone-remote-signal.phone-remote-extension.workers.dev ws://localhost:8787; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/dev/*
+  X-Robots-Tag: noindex, nofollow

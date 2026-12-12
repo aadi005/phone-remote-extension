@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="referrer" content="no-referrer">
+<title>Phone Remote</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-connected="false">
+<main id="screen" class="screen" aria-live="polite">
+  <div class="spinner" aria-hidden="true"></div>
+  <h1>Loading&hellip;</h1>
+  <noscript><p>This page needs JavaScript.</p></noscript>
+</main>
+<div id="remote" class="remote" hidden>
+  <div id="panels" class="panels"></div>
+  <nav id="tabbar" class="tabbar" role="tablist" aria-label="Remote"></nav>
+</div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<script type="module" src="app.js"></script>
+<script type="module" src="media.js"></script>
+<script type="module" src="keyboard.js"></script>
+<script type="module" src="scroll.js"></script>
+<script type="module" src="tabs.js"></script>
+<script type="module" src="placeholders.js"></script>
+</body>
+</html>

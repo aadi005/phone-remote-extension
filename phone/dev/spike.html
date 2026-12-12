@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P2P spike</title>
+<link rel="stylesheet" href="spike.css">
+<meta name="robots" content="noindex, nofollow">
+</head>
+<body>
+<h1>P2P feasibility spike</h1>
+<p class="hint">WebRTC DataChannel, public STUN only, no TURN, no signaling. Secure context: <b id="secure"></b></p>
+
+<div id="roles">
+  <button id="btn-offerer">Laptop (offerer)</button>
+  <button id="btn-answerer">Phone (answerer)</button>
+</div>
+
+<section id="offerer" hidden>
+  <h2>1. Offer (gathering ICE...)</h2>
+  <textarea id="offer-out" readonly placeholder="Offer appears when ICE gathering is complete"></textarea>
+  <div>
+    <button id="copy-offer" disabled>Copy offer</button>
+    <button id="copy-offer-c" class="secondary" disabled>Copy compressed</button>
+  </div>
+  <p class="hint" id="offer-size"></p>
+  <h2>2. Paste the answer from the phone</h2>
+  <textarea id="answer-in" placeholder="Paste answer (plain or compressed)"></textarea>
+  <button id="apply-answer">Connect</button>
+</section>
+
+<section id="answerer" hidden>
+  <h2>1. Paste the offer from the laptop</h2>
+  <textarea id="offer-in" placeholder="Paste offer (plain or compressed)"></textarea>
+  <button id="make-answer">Create answer</button>
+  <h2>2. Answer (copy and paste it into the laptop)</h2>
+  <textarea id="answer-out" readonly placeholder="Answer appears when ICE gathering is complete"></textarea>
+  <div>
+    <button id="copy-answer" disabled>Copy answer</button>
+    <button id="copy-answer-c" class="secondary" disabled>Copy compressed</button>
+  </div>
+  <p class="hint" id="answer-size"></p>
+</section>
+
+<div id="result"></div>
+
+<h2>Local candidates</h2>
+<pre id="cands">-</pre>
+<h2>Selected pair</h2>
+<pre id="pair">-</pre>
+<h2>RTT (ping/pong)</h2>
+<pre id="rtt">-</pre>
+<h2>Log</h2>
+<pre id="log"></pre>
+<p><button id="reset" class="secondary">Reset</button></p>
+<p class="hint">QR code skipped: no external libraries allowed, and a QR encoder for SDP-sized payloads is too big to hand-roll here. Use the compressed copy instead (also works via AirDrop, Notes, or a chat to yourself).</p>
+<script src="spike.js"></script>
+</body>
+</html>
