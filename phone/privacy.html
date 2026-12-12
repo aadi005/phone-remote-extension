@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Phone Remote: Privacy Policy</title>
+<link rel="stylesheet" href="privacy.css">
+</head>
+<body>
+<main>
+<h1>Phone Remote: Privacy Policy</h1>
+<p class="meta">Last updated: 2026-12-06. Applies to the &ldquo;Phone Remote: Media, Scroll &amp; Typing&rdquo; Chrome extension and its phone page at phone-remote.phone-remote-extension.workers.dev.</p>
+
+<h2>Summary</h2>
+<p>Phone Remote has no accounts and no analytics. It does not sell or share your data. Everything you do on the remote goes straight from your phone to your own computer.</p>
+
+<h2>What the extension does</h2>
+<p>The extension lets you control the media playback, scrolling and text input of your current browser tab from your phone. You start a session in the extension popup and scan a QR code with your phone. The phone page then connects directly to your computer.</p>
+
+<h2>Data that travels between your devices</h2>
+<p>Commands you send (play, pause, seek, volume, scroll, typed text) and information about what is playing (the page title and media title, playback state, and the titles of the open tabs in your current Chrome window for the Tabs screen) travel directly between your phone and your computer over an encrypted WebRTC connection. This data does not pass through our server. We do not receive, record or store it.</p>
+<p>The session secret that protects the connection is carried in the part of the QR link after the <code>#</code>, which browsers never send to any server.</p>
+
+<h2>The signaling server</h2>
+<p>To set up the connection, a small signaling server (a Cloudflare Worker) briefly relays connection descriptions between your two devices. These contain IP addresses and network details needed to connect. The server holds them in memory only while the two devices connect, and stores nothing afterwards. Cloudflare, which hosts the server and the phone page, may keep standard request logs (for example IP address and timestamp) under its own policies.</p>
+
+<h2>STUN servers</h2>
+<p>To find a network path between your devices, both sides contact public STUN servers operated by Google (<code>stun.l.google.com</code>) and Cloudflare (<code>stun.cloudflare.com</code>). These servers see your IP address, as with any network request. No TURN relay is used, so your media commands never pass through a relay.</p>
+
+<h2>Data stored on your devices</h2>
+<p>The extension stores session pairing state and your settings in Chrome storage on your computer. The phone page may keep the same kind of pairing and settings data in your phone browser. You can clear it by ending the session, removing the extension, or clearing the site data in your phone browser. The extension reads page content only on sites you have allowed (the supported media sites, or sites you enable with the &ldquo;Enable on this site&rdquo; button) and only to carry out your commands and report the playing title to your phone.</p>
+
+<h2>What we do not do</h2>
+<ul>
+<li>No accounts, sign-in or user profiles.</li>
+<li>No analytics, advertising, tracking or fingerprinting.</li>
+<li>No selling, sharing or transferring of data to third parties, except the infrastructure described above (Cloudflare and the public STUN servers).</li>
+<li>No use of data for purposes unrelated to the single purpose of the extension, and no use for creditworthiness or lending.</li>
+<li>No remote code: all of the extension&rsquo;s code is included in the package.</li>
+</ul>
+
+<h2>Children</h2>
+<p>The service is not directed at children and collects no personal information.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the date above will be updated and the new version published at this address.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: please use the Issues tab of the project's GitHub repository (github.com/aadi005/phone-remote-extension).</p>
+</main>
+</body>
+</html>
