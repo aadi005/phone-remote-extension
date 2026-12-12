@@ -1,0 +1,29 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone Remote: scroll test page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="scroll.css">
+<h1>Scroll test page</h1>
+<p>Window scrolls vertically (long). Panels below test inner scrollers, nesting and chaining. Open via a local http server (npm run dev) and enable the extension on this origin.</p>
+
+<h2>1. Inner panel (centre of viewport lands here after scrolling a bit)</h2>
+<div class="panel" id="inner"></div>
+
+<h2>2. Nested scrollers (inner chains to outer, then to the window)</h2>
+<div class="panel outer" id="outer">
+  <div class="filler">outer top</div>
+  <div class="panel inner2" id="nested"></div>
+  <div class="filler" id="outer-tail"></div>
+</div>
+
+<h2>3. Horizontal scroller</h2>
+<div class="hscroll" id="hs"><div class="hwide"></div></div>
+
+<h2>4. Focused scroller (focus the button, scroll goes to its panel)</h2>
+<div class="panel" id="focused"><button id="focus-btn">focus me</button></div>
+
+<h2>5. Same-origin iframe</h2>
+<iframe id="frame" srcdoc="&lt;body style='margin:0'&gt;&lt;div id='x' style='height:2000px;background:linear-gradient(#cfe,#9bd)'&gt;iframe content&lt;/div&gt;&lt;/body&gt;"></iframe>
+
+<div class="tail">window bottom</div>
+<script src="scroll.js"></script>
