@@ -1,0 +1,10 @@
+{
+  // Static hosting for the phone page (phone/) on Cloudflare Workers static assets.
+  // Deployed with `npm run deploy:web` from this machine (never GitHub Actions).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "phone-remote",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "phone"
+  }
+}

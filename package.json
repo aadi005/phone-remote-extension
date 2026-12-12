@@ -1,0 +1,24 @@
+{
+  "name": "phone-remote-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Chrome MV3 extension that turns a phone into a remote for the current tab (WebRTC P2P).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\" signaling/test/room-logic.test.js signaling/test/index.test.js",
+    "test:e2e": "node --test signaling/test/e2e.test.js",
+    "check": "bash scripts/check.sh",
+    "sync": "bash scripts/sync-shared.sh",
+    "dev": "bash scripts/dev.sh",
+    "deploy:signal": "bash scripts/deploy-signaling.sh",
+    "deploy:web": "bash scripts/deploy-web.sh",
+    "icons": "bash scripts/make-icons.sh",
+    "build:unpacked": "bash scripts/build-unpacked.sh"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}

@@ -1,0 +1,16 @@
+title = "phone-remote-extension"
+
+[extend]
+useDefault = true
+
+# Two known false positives, nothing else is allowed.
+[[allowlists]]
+description = "Manifest public key (pins the unpacked extension id; a public key, not a secret)"
+paths = ['''^extension/manifest\.json$''']
+regexTarget = "line"
+regexes = ['''"key"\s*:\s*"MII[A-Za-z0-9+/=]+"''']
+
+[[allowlists]]
+description = "RFC 6455 sample WebSocket nonce used in the e2e test"
+paths = ['''^signaling/test/e2e\.test\.js$''']
+regexes = ['''dGhlIHNhbXBsZSBub25jZQ==''']

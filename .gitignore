@@ -15,3 +15,14 @@ dist/
 *.key
 *.crx
 secrets/
+
+# build output, local state, tooling
+coverage/
+*.tgz
+.dev.vars*
+!.dev.vars.example
+!.env.example
+test/pages/media/
+
+# demo video media (large, personal)
+video/
