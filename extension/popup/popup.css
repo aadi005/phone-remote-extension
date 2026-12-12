@@ -1,0 +1,67 @@
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1b1f24; --muted: #5d6673; --line: #dde1e7; --card: #f5f6f8;
+  --accent: #2563eb; --accent-fg: #ffffff; --danger: #c62828;
+  --ok: #1a7f37; --warn: #b45309; --err: #c62828; --busy: #2563eb; --idle: #8a93a0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181d; --fg: #e8eaed; --muted: #a0a8b4; --line: #2d323b; --card: #1f232a;
+    --accent: #5b8def; --accent-fg: #0b1220; --danger: #ef6b6b;
+    --ok: #4cc26b; --warn: #f0a04b; --err: #ef6b6b; --busy: #5b8def; --idle: #7b8492;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 340px; padding: 14px; background: var(--bg); color: var(--fg);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+h1 { font-size: 15px; margin: 0; font-weight: 650; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--idle); }
+.dot[data-tone="busy"] { background: var(--busy); animation: pulse 1.2s ease-in-out infinite; }
+.dot[data-tone="ok"] { background: var(--ok); }
+.dot[data-tone="warn"] { background: var(--warn); }
+.dot[data-tone="error"] { background: var(--err); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .dot[data-tone="busy"] { animation: none; } }
+.title { font-size: 14px; font-weight: 600; }
+.text { color: var(--muted); }
+.note { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.tips { margin: 8px 0 0; padding: 8px 8px 8px 24px; background: var(--card); border-radius: 8px; color: var(--fg); }
+.qr-box { margin-top: 12px; padding: 12px; background: var(--card); border-radius: 10px; text-align: center; }
+#qr { width: 240px; height: 240px; background: #fff; padding: 8px; border-radius: 8px; image-rendering: pixelated; }
+.row { display: flex; justify-content: center; gap: 14px; margin-top: 8px; }
+textarea {
+  width: 100%; margin-top: 8px; resize: none; padding: 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); font: 11px/1.3 ui-monospace, Menlo, monospace; word-break: break-all;
+}
+.actions { display: flex; gap: 8px; margin-top: 12px; }
+.actions button { flex: 1; }
+button {
+  font: inherit; font-weight: 550; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--card); color: var(--fg);
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+button.danger { color: var(--danger); }
+button.link { border: 0; background: none; padding: 2px 4px; color: var(--accent); font-weight: 500; }
+button:disabled { opacity: .5; cursor: default; }
+.notice { margin: 12px 0 0; padding: 8px 10px; border-left: 3px solid var(--warn); background: var(--card); border-radius: 4px; font-size: 12px; color: var(--muted); }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+summary { cursor: pointer; font-weight: 550; color: var(--muted); }
+dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12px; }
+dt { color: var(--muted); } dd { margin: 0; }
+.dev-body { display: grid; gap: 6px; margin-top: 8px; }
+select { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.access { margin-top: 12px; padding: 10px; background: var(--card); border-radius: 10px; }
+.access .actions { margin-top: 8px; }
+button.link-wide { display: block; margin-top: 8px; width: 100%; border: 0; background: none; color: var(--accent); font-weight: 500; text-align: left; padding: 2px 0; }
+[hidden] { display: none !important; }
+.devices { margin-top: 12px; padding: 10px; background: var(--card); border-radius: 10px; }
+.device-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.device-list li { display: flex; align-items: center; gap: 6px; }
+.device-list li > div { flex: 1; min-width: 0; }
+.device-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
