@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Remote</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1>Phone Remote</h1>
+  <span id="dot" class="dot" data-tone="idle"></span>
+</header>
+
+<main>
+  <section id="status">
+    <div id="title" class="title"></div>
+    <div id="text" class="text"></div>
+    <div id="note" class="note" hidden></div>
+    <ul id="tips" class="tips" hidden></ul>
+  </section>
+
+  <section id="qrBox" class="qr-box" hidden>
+    <canvas id="qr" width="240" height="240" aria-label="QR code to open the remote on your phone" role="img"></canvas>
+    <div class="row">
+      <button id="toggleLink" class="link" type="button" aria-expanded="false">Show link</button>
+      <button id="copy" class="link" type="button">Copy link</button>
+    </div>
+    <textarea id="linkText" readonly rows="3" hidden spellcheck="false"></textarea>
+  </section>
+
+  <div id="actions" class="actions">
+    <button id="start" class="primary" type="button" hidden>Start</button>
+    <button id="resume" class="primary" type="button" hidden>Resume</button>
+    <button id="newQr" type="button" hidden>New QR</button>
+    <button id="end" class="danger" type="button" hidden>End</button>
+  </div>
+
+  <section id="devices" class="devices" hidden>
+    <div class="title">Remembered phones</div>
+    <ul id="deviceList" class="device-list"></ul>
+    <div class="note">A remembered phone can reconnect without a QR while this laptop is listening. Forget removes its key from this browser.</div>
+  </section>
+
+  <section id="access" class="access" hidden>
+    <div class="title">This tab</div>
+    <div id="accessText" class="text"></div>
+    <div class="actions">
+      <button id="enableSite" class="primary" type="button" hidden></button>
+    </div>
+    <button id="enableAll" class="link-wide" type="button" hidden></button>
+    <div id="accessHint" class="note" hidden></div>
+    <button id="removeAccess" class="link" type="button" hidden>Remove</button>
+    <div id="accessNote" class="note" hidden></div>
+  </section>
+
+  <p id="notice" class="notice" hidden>Anyone who sees this QR can control this tab. Use New QR if your screen was shared.</p>
+
+  <details id="diag" hidden>
+    <summary>P2P diagnostics</summary>
+    <dl id="diagRows"></dl>
+  </details>
+
+  <details id="trusted" hidden>
+    <summary>Advanced: trusted input (Google Docs typing and YouTube Skip ad)</summary>
+    <div class="dev-body">
+      <label><input id="trustedToggle" type="checkbox"> Use trusted input</label>
+      <div class="note">Off by default. Lets the extension press YouTube's own Skip button (YouTube ignores script-made clicks) and type in Google Docs and other canvas editors, using Chrome's debugger API on the active tab only, when you use your phone. While it is active Chrome shows a "started debugging this browser" bar; do not click Cancel on it (that turns this mode off). It detaches after 30 seconds idle.</div>
+      <div id="trustedNote" class="note" hidden></div>
+    </div>
+  </details>
+
+  <details id="dev" hidden>
+    <summary>Dev overrides</summary>
+    <div class="dev-body">
+      <label for="env">Environment</label>
+      <select id="env">
+        <option value="prod">prod</option>
+        <option value="dev">dev (localhost)</option>
+      </select>
+      <div id="devInfo" class="note"></div>
+    </div>
+  </details>
+</main>
+<script src="../vendor/qrcode.js"></script>
+<script type="module" src="popup.js"></script>
+</body>
+</html>
