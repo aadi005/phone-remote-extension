@@ -1,0 +1,5 @@
+# Paths NOT counted by the PR-size gate (scripts/pr-size.sh). Gitignore-style globs:
+#   no "/" -> a name at any depth; contains "/" -> full repo-relative path; trailing "/" -> a directory.
+# Built in: package-lock.json, extension/vendor/, *.png. Changes to this file count, so they are visible in review.
+.gitignore
+.github/pull_request_template.md
