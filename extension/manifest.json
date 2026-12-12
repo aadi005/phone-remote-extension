@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "Phone Remote: Media, Scroll & Typing",
+  "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs20x4V598Yazlt0AXxapHQeWA3sQF9HAKmpIy6yNFKDF7LgMWA+ku6Gp5ERGFyHv75cQtWMGh3xq7BsPX8UhSBx4uiidXlE7tUtaI0jKdSG+e9FMFOx9AQQDYK6BKr+M6JHVD8TWivB9Si8HrrW8A6JKFZnb3KLaKlFj5aVqGDROZriwidVQC7NMF+1hmqVT/i4+EMNI48i7DEtaj8501W7A+f6s9y1LZwGF4c9tFRNnDvj++860l/LLYJrODeQ5JaQunkiUNzfOJsFx4FIQpoz54ju9mXhdT3qJ0Pi5I+up7WNgTLbYDgcybr/bw8BUkDglGJsv5mvVj9fdAQfSMQIDAQAB",
+  "minimum_chrome_version": "116",
+  "description": "Use your phone as a remote for the current tab: play/pause, seek, volume, scroll and type.",
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
+  },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "background": { "service_worker": "background/sw.js", "type": "module" },
+  "permissions": ["offscreen", "storage", "scripting", "activeTab", "tabs", "debugger"],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.youtube-nocookie.com/*",
+    "*://*.netflix.com/*",
+    "*://*.primevideo.com/*",
+    "*://www.amazon.com/*",
+    "*://open.spotify.com/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://*.netflix.com/*",
+        "*://*.primevideo.com/*",
+        "*://www.amazon.com/gp/video/*",
+        "*://open.spotify.com/*"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle",
+      "js": ["content/core.js", "content/media-generic.js", "content/scroll.js", "content/keyboard.js"]
+    },
+    { "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], "all_frames": true, "js": ["content/adapters/youtube.js"] },
+    { "matches": ["*://*.netflix.com/*"], "js": ["content/adapters/netflix.js"] },
+    {
+      "matches": ["*://*.primevideo.com/*", "*://www.amazon.com/gp/video/*"],
+      "js": ["content/adapters/prime.js"]
+    },
+    { "matches": ["*://open.spotify.com/*"], "js": ["content/adapters/spotify.js"] },
+    {
+      "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"],
+      "all_frames": true,
+      "world": "MAIN",
+      "run_at": "document_start",
+      "js": ["main-world/bridge-main.js", "main-world/youtube-main.js"]
+    },
+    {
+      "matches": ["*://*.netflix.com/*"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "js": ["main-world/bridge-main.js", "main-world/netflix-main.js"]
+    },
+    {
+      "matches": ["*://open.spotify.com/*"],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "js": ["main-world/bridge-main.js", "main-world/media-hook-main.js"]
+    }
+  ],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}
