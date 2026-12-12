@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Remote: media test page</title>
+<style>body{font:16px system-ui;margin:20px;max-width:760px}video{width:640px;height:200px;background:#123;display:block}pre{background:#eee;padding:8px}</style>
+</head>
+<body>
+<h1>Media test page</h1>
+<p>Open this page (as <code>file://</code> needs "Allow access to file URLs", or serve it: <code>python3 -m http.server -d test/pages 8000</code>), click the page once, press play on the big video, then drive it from the phone.</p>
+<h2>Main video (largest, should be controlled)</h2>
+<video id="main" data-gen controls preload="auto"></video>
+<h2>Small audio element (should lose to the video unless it is the only one playing)</h2>
+<audio id="aux" data-gen controls preload="auto"></audio>
+<h2>Element states</h2>
+<pre id="log"></pre>
+<script src="media-player.js"></script>
+</body>
+</html>

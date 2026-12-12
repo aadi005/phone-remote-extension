@@ -1,0 +1,10 @@
+body { font: 16px system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
+.panel { height: 220px; overflow: auto; border: 3px solid #36c; margin: 12px 0; position: relative; background: #eef; }
+.panel.outer { height: 320px; border-color: #c63; background: #fee; }
+.panel.inner2 { height: 160px; margin: 12px; border-color: #3a6; background: #efe; }
+.filler { padding: 40px 12px; height: 120px; }
+#outer-tail { height: 500px; }
+.hscroll { overflow-x: auto; border: 3px solid #a3c; margin: 12px 0; }
+.hwide { width: 4000px; height: 80px; background: repeating-linear-gradient(90deg, #fcf 0 100px, #c9f 100px 200px); }
+#frame { width: 100%; height: 240px; border: 3px solid #999; }
+.tail { height: 1400px; background: linear-gradient(#fff, #ccc); padding: 12px; }

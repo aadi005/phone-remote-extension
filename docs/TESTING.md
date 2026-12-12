@@ -76,7 +76,7 @@ file references. Real WebRTC, `chrome.offscreen` and SW eviction can only be che
 
 ### Run
 
-1. Load `extension/` unpacked. Serve the pages: `python3 -m http.server -d test-pages 8000` and open
+1. Load `extension/` unpacked. Serve the pages: `python3 -m http.server -d test/pages 8000` and open
    `http://localhost:8000/media.html` (http://localhost needs the extension's optional host permission: until T16 lands,
    grant it from the SW console: `chrome.permissions.request({origins:['http://localhost/*']})` needs a user gesture,
    so instead use the YouTube-style manifest sites or temporarily add `http://localhost/*` to `host_permissions`).
@@ -111,7 +111,7 @@ state tracking, fullscreen), `test/media-view.test.js` (phone formatting and con
 ## T9: scroll pad and in-page scrolling
 
 ### Run
-Serve `test-pages/` (e.g. `python3 -m http.server 8000 -d test-pages`), open `http://localhost:8000/scroll.html`, enable the extension on that origin, pair the phone, open the Scroll tab.
+Serve `test/pages/` (e.g. `python3 -m http.server 8000 -d test/pages`), open `http://localhost:8000/scroll.html`, enable the extension on that origin, pair the phone, open the Scroll tab.
 
 ### Automated (`npm run check`)
 `test/scroll-logic.test.js`: findScrollTarget (overflow, 1px slack, shadow hosts), chaining at boundaries, fling decay math, handler and fling stop.
@@ -131,7 +131,7 @@ Serve `test-pages/` (e.g. `python3 -m http.server 8000 -d test-pages`), open `ht
 
 ## T10: Typing
 
-Setup: serve the repo root (`npx http-server`/`python3 -m http.server`) and open `test-pages/typing.html` (needs the
+Setup: serve the repo root (`npx http-server`/`python3 -m http.server`) and open `test/pages/typing.html` (needs the
 extension's host permission for localhost, as for the media page). Pair the phone, open the Keyboard tab.
 
 ### Automated (`npm run check`)

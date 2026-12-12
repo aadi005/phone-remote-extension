@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Remote: media in a same-origin iframe</title>
+<style>body{font:16px system-ui;margin:20px;max-width:760px}iframe{width:700px;height:380px;border:2px solid #888}</style>
+</head>
+<body>
+<h1>Media inside an iframe</h1>
+<p>The top frame has no media. Serve both files from the same origin (<code>python3 -m http.server -d test/pages 8000</code>), play the video inside the frame, then use the phone: commands must reach the iframe.</p>
+<iframe src="media.html" title="embedded player"></iframe>
+</body>
+</html>

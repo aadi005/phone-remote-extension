@@ -38,6 +38,9 @@ elif grep -rEn --include='*.js' --include='*.html' --include='*.json' "$pat" ext
   bad "forbidden API (eval / new Function / remote script) found in extension/"
 fi
 
+echo "== extension config defaults to prod"
+node scripts/check-config.js || bad "extension/config.js must default to prod"
+
 echo "== node --test"
 npm test --silent || bad "tests failed"
 
