@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Refuse direct pushes to main and development: they change only through pull requests
+# (CONTRIBUTING.md). Deliberate exception: ALLOW_PROTECTED_PUSH=1 (initial push only).
+set -euo pipefail
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [[ ("${remote_ref}" == "refs/heads/main" || "${remote_ref}" == "refs/heads/development") &&
+    "${ALLOW_PROTECTED_PUSH:-}" != "1" ]]; then
+    echo "pre-push: direct push to ${remote_ref#refs/heads/} refused; open a pull request instead." >&2
+    exit 1
+  fi
+done
+exit 0

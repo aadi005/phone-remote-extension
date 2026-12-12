@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.wrangler/
+.DS_Store
+*.log
+.idea/
+.vscode/
+
+# secrets: never commit credentials or keys
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+*.crx
+secrets/
