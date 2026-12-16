@@ -1,5 +1,5 @@
 // Runs one voice request against a provider: stream, validate, retry once on invalid output.
-import { SYSTEM_PROMPT, retryMessages } from './prompt.js';
+import { SYSTEM_PROMPT, retryMessages, withTabs } from './prompt.js';
 import { MAX_RAW_CHARS, VOICE_SCHEMA, validateVoiceReply } from './schema.js';
 
 export const MAX_INPUT_CHARS = 500;
@@ -7,7 +7,7 @@ export const MAX_INPUT_CHARS = 500;
 // API keys must never leak through error text: redact common key shapes and key= query params.
 const redact = (s) => String(s).replace(/(key=|Bearer\s+)[^\s&"']+/gi, '$1[redacted]').replace(/\b(sk-|AIza)[\w-]{8,}/g, '[redacted]');
 
-export async function runVoice({ text, provider, onDelta, now = () => performance.now(), signal } = {}) {
+export async function runVoice({ text, provider, onDelta, tabs, now = () => performance.now(), signal } = {}) {
   const out = {
     ok: false, reply: '', commands: [], attempts: 0,
     usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: null, totalMs: 0 },
@@ -27,7 +27,7 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
     return finish(`text must be a string of 1..${MAX_INPUT_CHARS} characters`, 'input');
   }
   if (!provider || typeof provider.stream !== 'function') return finish('provider is missing a stream function', 'provider');
-  let messages = [{ role: 'user', content: text.trim() }];
+  let messages = [{ role: 'user', content: withTabs(text.trim(), tabs) }];
   let lastError = '';
   for (let attempt = 1; attempt <= 2; attempt++) {
     out.attempts = attempt;
@@ -51,7 +51,7 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
       return finish(redact(e?.message ?? e), 'provider');
     }
     out.raw.push(raw);
-    const v = validateVoiceReply(raw);
+    const v = validateVoiceReply(raw, (tabs ?? []).map((t) => t.id));
     if (v.ok) {
       out.ok = true;
       out.reply = v.reply;

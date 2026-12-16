@@ -1,6 +1,8 @@
 // Voice requests from the phone (docs/VOICE.md): text -> LLM -> reply streamed back, commands run through the router.
 // One request at a time. The API key, the user's text and provider error text are never logged or posted.
 import { route as realRoute } from './router.js';
+import { sortTabs } from './tabctl.js';
+import { isRestrictedUrl } from './targets.js';
 import { runVoice as realRun } from '../llm/run.js';
 import { createGemini, GEMINI_DEFAULT_MODEL } from '../llm/gemini.js';
 import { createOpenRouter, OPENROUTER_DEFAULT_MODEL } from '../llm/openrouter.js';
@@ -15,7 +17,21 @@ const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /U
 const DEFAULT_MODEL = { gemini: GEMINI_DEFAULT_MODEL, openrouter: OPENROUTER_DEFAULT_MODEL };
 const LABEL = { gemini: 'Gemini', openrouter: 'DeepSeek' };
 const KIND_TO_ERROR = { input: 'bad_text', provider: 'provider_error', invalid: 'invalid_output', aborted: 'timeout' };
+export const MAX_VOICE_TABS = 30;
 let busy = false;
+
+// Current window's tabs for the model: {id, title (80 chars), site (hostname only)}; active first, then tab order.
+// The allowedIds check in validateVoiceReply is the only scope guard for voice: tabctl's tab.activate just calls tabs.update.
+// No URLs or page content; restricted/internal pages and anything without a parseable URL are skipped.
+export function voiceTabs(rawTabs) {
+  const list = sortTabs(rawTabs).flatMap((t) => {
+    let site;
+    try { if (!t?.incognito && !isRestrictedUrl(t?.url)) site = new URL(t.url).hostname; } catch { /* unparseable: skip */ }
+    if (!site || !Number.isSafeInteger(t.id)) return [];
+    return [{ id: t.id, title: (typeof t.title === 'string' ? t.title : '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled', site, active: t.active ? 1 : 0 }];
+  });
+  return list.sort((a, b) => b.active - a.active).slice(0, MAX_VOICE_TABS).map(({ id, title, site }) => ({ id, title, site }));
+}
 
 // deps (tests): {chromeApi, route, runVoice, makeProvider, timeoutMs, retryDelayMs}
 export async function handleVoice(port, { id, text } = {}, deps = {}) {
@@ -44,6 +60,8 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     const make = (n, apiKey, m) => (deps.makeProvider ?? (n === 'gemini' ? createGemini : createOpenRouter))({ apiKey, model: m || DEFAULT_MODEL[n] }, n);
     // The saved model belongs to the chosen provider; the fallback uses its own default.
     const tries = [[name, key, model], [name, key, model], ...(otherKey ? [[otherName, otherKey, '']] : [])];
+    let tabs = [];
+    try { tabs = voiceTabs(await chromeApi.tabs.query({ lastFocusedWindow: true })); } catch { /* no tab context: tab.activate stays invalid */ }
     const ex = createReplyStream();
     let posted = false, sealed = false, res, via = '';
     for (let i = 0; i < tries.length; i++) {
@@ -54,7 +72,7 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
       let last = 1;
       ex.reset();
       res = await runVoice({
-        text, provider: make(n, k, m), signal: ctl.signal,
+        text, tabs, provider: make(n, k, m), signal: ctl.signal,
         onDelta: (chunk, attempt) => {
           if (attempt !== last) { last = attempt; ex.reset(); }
           if (mute) return; // attempt-2 text is already on the phone; the final result carries the reply

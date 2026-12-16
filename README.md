@@ -61,7 +61,7 @@ overwrites a key you saved. Edit `.env`, run `npm run build:unpacked` and reload
 while the stored key is still the one the file put there). **Clear** on the options page sticks.
 
 **Privacy.** Speech is turned into text by your phone's browser (Google or Apple may process the audio). Only the
-command text goes to the AI provider you picked; on Gemini's free tier Google may use it to improve its products.
+command text, plus the titles and site names (not URLs) of the tabs in your current window so "open the YouTube tab" works, goes to the AI provider you picked; on Gemini's free tier Google may use it to improve its products.
 Keys stay in Chrome's local storage on your computer: they are never sent to the phone, never logged and never
 part of this repository. Design: [docs/VOICE.md](docs/VOICE.md). Benchmark of both models:
 [docs/RESULTS.md](docs/RESULTS.md).

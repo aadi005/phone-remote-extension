@@ -42,7 +42,7 @@ export function summarizeTabs(rawTabs, zoom) {
   return { tabs: list, zoom };
 }
 
-const sortTabs = (tabs) => [...tabs].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+export const sortTabs = (tabs) => [...tabs].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 
 async function listInfo(api, activeTab) {
   const tabs = sortTabs(await api.tabs.query({ lastFocusedWindow: true }));
