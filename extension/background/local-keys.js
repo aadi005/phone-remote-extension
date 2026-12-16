@@ -22,14 +22,42 @@ export async function seedLocalKeys({ fetchFn, url, storage }) {
   }
   if (!Object.keys(found).length) return false;
 
-  const saved = (await storage.get('voice')).voice;
-  const cur = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  const next = { ...cur };
+  const hashes = {};
+  for (const [n, v] of Object.entries(found)) hashes[n] = await sha256(v);
+
+  // Re-read right before writing; if voice/marker changed meanwhile (options page Save), decide again on fresh data.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const snap = await storage.get(['voice', 'voiceSeeded']);
+    const plan = await decide(snap, found, hashes);
+    if (!plan) return false;
+    const again = await storage.get(['voice', 'voiceSeeded']);
+    if (JSON.stringify(again) !== JSON.stringify(snap)) continue;
+    await storage.set(plan);
+    return true;
+  }
+  return false;
+}
+
+// Per key: empty and never seeded -> fill; still the key we seeded and the file rotated -> replace;
+// empty but seeded before (user pressed Clear) or the user's own key -> leave alone. Marker holds hashes only.
+async function decide(snap, found, hashes) {
+  const cur = snap.voice && typeof snap.voice === 'object' && !Array.isArray(snap.voice) ? snap.voice : {};
+  const marks = snap.voiceSeeded && typeof snap.voiceSeeded === 'object' && !Array.isArray(snap.voiceSeeded) ? snap.voiceSeeded : {};
+  const next = { ...cur }, nextMarks = { ...marks };
   let changed = false;
-  for (const [n, v] of Object.entries(found)) if (!has(cur[n])) { next[n] = v; changed = true; }
-  if (!changed) return false;
+  for (const [n, v] of Object.entries(found)) {
+    const m = typeof marks[n] === 'string' ? marks[n] : '';
+    const fill = has(cur[n]) ? m !== '' && m !== hashes[n] && (await sha256(cur[n].trim())) === m : m === '';
+    if (!fill) continue;
+    next[n] = v; nextMarks[n] = hashes[n]; changed = true;
+  }
+  if (!changed) return null;
   if (!PROVIDERS.includes(next.provider)) next.provider = has(next.geminiKey) ? 'gemini' : 'openrouter';
-  if (!cleanVoiceSettings(next).ok) return false; // never write settings the options page would reject
-  await storage.set({ voice: next });
-  return true;
+  if (!cleanVoiceSettings(next).ok) return null; // never write settings the options page would reject
+  return { voice: next, voiceSeeded: nextMarks };
+}
+
+async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
