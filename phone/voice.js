@@ -1,8 +1,11 @@
 // Phone Voice tab (docs/VOICE.md): mic (when supported) or text box -> sendVoice -> live reply and what ran.
 import { registerTab, sendVoice, haptic, onConnection } from './app.js';
-import { speechSupport, createVoiceState, createReply, resultModel, micErrorText, shouldRetryLang } from './voice-logic.js';
+import { speechSupport, createVoiceState, createReply, resultModel, micErrorText, shouldRetryLang,
+  createTranscript, createMicGate,
+} from './voice-logic.js';
 
 const NOTHING = micErrorText('no-speech');
+const STOP_WAIT_MS = 2500;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -18,6 +21,10 @@ registerTab({
     const reply = createReply();
     const Rec = speechSupport(window);
     let rec = null;
+    let recTok = 0;
+    let tx = createTranscript();
+    let stopWait = null;
+    const gate = createMicGate();
 
     const input = el('textarea', 'ktext vtext');
     input.maxLength = 500;
@@ -69,54 +76,65 @@ registerTab({
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!send.disabled) submit(input.value); }
     });
 
-    function stopListening(to) {
-      const r = rec; rec = null;
-      if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch { /* already stopped */ } }
+    // how: 'abort' (we cancel it), 'ending' (it errored and ends by itself), 'ended' (its end event fired).
+    // The gate hears when a cancelled one has really ended, so the next start does not race its shutdown (iOS).
+    function stopListening(to, how = 'abort') {
+      const r = rec; const tok = recTok; rec = null;
+      clearTimeout(stopWait);
+      if (r) {
+        r.onresult = r.onerror = null;
+        if (how === 'ended') { r.onend = null; gate.ended(tok, Date.now()); }
+        else {
+          r.onend = () => gate.ended(tok, Date.now());
+          gate.closing(tok, Date.now());
+          if (how === 'abort') { try { r.abort(); } catch { /* already stopped */ } }
+        }
+      }
       if (to) vs.go(to);
     }
     function listen() {
+      if (!gate.canStart(Date.now())) { err.textContent = ''; status.textContent = 'Mic is still closing. Tap again in a moment.'; return; }
       if (!vs.go('listening')) return;
       err.textContent = ''; status.textContent = 'Listening…';
       begin(navigator.language || 'en-US');
     }
+    function finish(how) {
+      const text = tx.text;
+      stopListening(null, how);
+      status.textContent = '';
+      if (vs.state !== 'listening') return;
+      if (!text) { vs.go('idle'); err.textContent = NOTHING; sync(); return; }
+      input.value = text.slice(0, 500);
+      submit(input.value); // listening -> sending
+    }
     function begin(lang) {
-      let finalText = '';
-      let lastInterim = '';
-      rec = new Rec();
-      rec.lang = lang;
-      rec.interimResults = true;
-      rec.continuous = false;
-      rec.onresult = (ev) => {
-        let interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const t = ev.results[i][0]?.transcript || '';
-          if (ev.results[i].isFinal) finalText += t; else interim += t;
-        }
-        lastInterim = interim;
-        input.value = (finalText + interim).slice(0, 500);
-      };
-      rec.onerror = (ev) => {
-        if (shouldRetryLang(ev.error, rec.lang)) { stopListening(); begin('en-US'); return; }
-        stopListening('error');
+      tx = createTranscript();
+      const r = new Rec();
+      rec = r; recTok = gate.started();
+      r.lang = lang;
+      r.interimResults = true;
+      r.continuous = false;
+      r.onresult = (ev) => { input.value = tx.add(ev.results, ev.resultIndex).slice(0, 500); };
+      r.onerror = (ev) => {
+        if (shouldRetryLang(ev.error, r.lang)) { stopListening(); begin('en-US'); return; }
+        stopListening('error', 'ending');
         status.textContent = '';
         err.textContent = micErrorText(ev.error);
         sync();
       };
-      rec.onend = () => {
-        const text = (finalText || lastInterim).trim();
-        stopListening();
-        status.textContent = '';
-        if (vs.state !== 'listening') return;
-        if (!text) { vs.go('idle'); err.textContent = NOTHING; sync(); return; }
-        input.value = text.slice(0, 500);
-        submit(input.value); // listening -> sending
-      };
-      try { rec.start(); } catch { rec.onerror({ error: 'start' }); return; }
+      r.onend = () => finish('ended');
+      try { r.start(); } catch { r.onerror({ error: 'start' }); return; }
       sync();
     }
     mic.addEventListener('click', () => {
       haptic();
-      if (vs.state === 'listening') { status.textContent = 'Finishing…'; rec.stop(); } else listen(); // stop() fires onend, which sends
+      if (vs.state !== 'listening') { listen(); return; }
+      // stop() should fire onend, which sends. iOS sometimes never fires it: finish with what we heard after STOP_WAIT_MS.
+      const r = rec;
+      status.textContent = 'Finishing…';
+      try { r.stop(); } catch { /* already stopped */ }
+      clearTimeout(stopWait);
+      stopWait = setTimeout(() => { if (rec === r) finish('abort'); }, STOP_WAIT_MS);
     });
     const cancelListen = () => {
       if (vs.state !== 'listening') return;
