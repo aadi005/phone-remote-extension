@@ -22,22 +22,33 @@ async function persist(next) {
   return true;
 }
 
-$('form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  // A blank key field keeps the stored key; Clear is the only way to remove one.
-  const ok = await persist({
+// A blank key field keeps the stored key; Clear is the only way to remove one.
+function formValues() {
+  return {
     provider: $('provider').value,
     geminiKey: $('geminiKey').value.trim() || saved.geminiKey,
     openrouterKey: $('openrouterKey').value.trim() || saved.openrouterKey,
     model: $('model').value,
-  });
-  if (ok) show('Saved.');
-});
-for (const [btn, k] of [['clearGemini', 'geminiKey'], ['clearOpenrouter', 'openrouterKey']]) {
-  $(btn).addEventListener('click', async () => { if (await persist({ ...saved, [k]: '' })) show('Key cleared.'); });
+  };
 }
 
-const { voice } = await chrome.storage.local.get('voice');
-const r = cleanVoiceSettings(voice);
-if (r.ok) saved = r.value;
-render();
+// Load first, listeners after: a Save can never run against unloaded state.
+try {
+  const { voice } = await chrome.storage.local.get('voice');
+  const r = cleanVoiceSettings(voice);
+  if (r.ok) saved = r.value;
+  else if (voice && typeof voice === 'object') {
+    // Stored value fails validation: keep its keys (Save then errors instead of overwriting them).
+    const str = (v) => (typeof v === 'string' ? v : '');
+    saved = { provider: voice.provider === 'openrouter' ? 'openrouter' : 'gemini', geminiKey: str(voice.geminiKey), openrouterKey: str(voice.openrouterKey) };
+  }
+  render();
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const ok = await persist(formValues());
+    if (ok) show('Saved.');
+  });
+  for (const [btn, k] of [['clearGemini', 'geminiKey'], ['clearOpenrouter', 'openrouterKey']]) {
+    $(btn).addEventListener('click', async () => { if (await persist({ ...formValues(), [k]: '' })) show('Key cleared.'); });
+  }
+} catch { show('Could not load settings; saving is disabled.'); for (const el of $('form').elements) el.disabled = true; }
