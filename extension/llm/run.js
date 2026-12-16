@@ -15,15 +15,18 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
 
   };
   const t0 = now();
-  const finish = (error) => {
+  const finish = (error, errorKind) => {
     out.timings.totalMs = now() - t0;
-    if (error !== undefined) out.error = error;
+    if (error !== undefined) {
+      out.error = error;
+      out.errorKind = errorKind; // 'input' | 'provider' | 'invalid' | 'aborted'
+    }
     return out;
   };
   if (typeof text !== 'string' || text.trim().length < 1 || text.trim().length > MAX_INPUT_CHARS) {
-    return finish(`text must be a string of 1..${MAX_INPUT_CHARS} characters`);
+    return finish(`text must be a string of 1..${MAX_INPUT_CHARS} characters`, 'input');
   }
-  if (!provider || typeof provider.stream !== 'function') return finish('provider is missing a stream function');
+  if (!provider || typeof provider.stream !== 'function') return finish('provider is missing a stream function', 'provider');
   let messages = [{ role: 'user', content: text.trim() }];
   let lastError = '';
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -45,7 +48,7 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
       }
     } catch (e) {
       out.raw.push(raw);
-      return finish(redact(e?.message ?? e));
+      return finish(redact(e?.message ?? e), 'provider');
     }
     out.raw.push(raw);
     const v = validateVoiceReply(raw);
@@ -56,8 +59,8 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
       return finish();
     }
     lastError = v.error;
-    if (attempt === 1 && signal?.aborted) return finish('aborted');
+    if (attempt === 1 && signal?.aborted) return finish('aborted', 'aborted');
     if (attempt === 1) messages = retryMessages(messages, raw, v.error);
   }
-  return finish(lastError);
+  return finish(lastError, 'invalid');
 }

@@ -35,6 +35,7 @@ test('valid first try streams deltas and sums usage', async () => {
   assert.equal(p.calls[0].schema.type, 'object');
   assert.ok(p.calls[0].system.length > 100);
   assert.equal(r.error, undefined);
+  assert.equal(r.errorKind, undefined);
 });
 
 test('retry path: invalid then valid', async () => {
@@ -58,6 +59,7 @@ test('invalid twice: ok false, exactly two provider calls', async () => {
   assert.equal(r.ok, false);
   assert.equal(r.attempts, 2);
   assert.equal(p.calls.length, 2);
+  assert.equal(r.errorKind, 'invalid');
   assert.match(r.error, /"reply" must be a string/);
   assert.deepEqual(r.commands, []);
 });
@@ -70,6 +72,7 @@ test('provider throw is not retried and keys are redacted', async () => {
   assert.equal(r.ok, false);
   assert.equal(r.attempts, 1);
   assert.equal(p.calls.length, 1);
+  assert.equal(r.errorKind, 'provider');
   assert.match(r.error, /HTTP 403/);
   assert.doesNotMatch(r.error, /FAKEFAKE|fakefake/);
 });
@@ -79,6 +82,7 @@ test('bad input never calls the provider', async () => {
     const p = fake([[GOOD]]);
     const r = await runVoice({ text, provider: p });
     assert.equal(r.ok, false, String(text));
+    assert.equal(r.errorKind, 'input');
     assert.match(r.error, /1\.\.500/);
     assert.equal(r.attempts, 0);
     assert.equal(p.calls.length, 0);
@@ -87,7 +91,9 @@ test('bad input never calls the provider', async () => {
 });
 
 test('missing provider is an error result', async () => {
-  assert.match((await runVoice({ text: 'hi' })).error, /provider/);
+  const m = await runVoice({ text: 'hi' });
+  assert.match(m.error, /provider/);
+  assert.equal(m.errorKind, 'provider');
   assert.match((await runVoice({ text: 'hi', provider: {} })).error, /provider/);
   assert.equal((await runVoice()).ok, false);
 });
@@ -165,10 +171,11 @@ test('aborted signal skips the retry', async () => {
   const r = await runVoice({ text: 'pause', provider: p, signal: ac.signal });
   assert.equal(r.ok, false);
   assert.equal(r.error, 'aborted');
+  assert.equal(r.errorKind, 'aborted');
   assert.equal(r.attempts, 1);
 });
 
 test('throwing onDelta returns an error result', async () => {
   const r = await runVoice({ text: 'pause', provider: fake([[GOOD]]), onDelta: () => { throw new Error('boom'); } });
-  assert.deepEqual([r.ok, r.error], [false, 'boom']);
+  assert.deepEqual([r.ok, r.error, r.errorKind], [false, 'boom', 'provider']);
 });
