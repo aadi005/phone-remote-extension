@@ -173,3 +173,27 @@ export function createMicGate({ settleMs = MIC_SETTLE_MS, closeMs = MIC_CLOSE_MS
     ended(tok, now) { if (tok === token && phase !== 'idle') { phase = 'idle'; at = now; } },
   };
 }
+
+// Diagnostic mic log (shown on the Voice tab so a failed tap can be screenshotted). Event names and timings only,
+// never what was said. start(now, info) resets; add(name, now, detail) records at now - t0 ms; max entries, then one '…'.
+export const MIC_LOG_VERSION = 'v7';
+const clean = (v) => String(v).replace(/[^a-zA-Z0-9 _.=:-]/g, '').slice(0, 40);
+export function createMicLog({ max = 24 } = {}) {
+  let t0 = null;
+  let info = '';
+  let items = [];
+  let cut = false;
+  return {
+    start(now, i = '') { t0 = now; info = clean(i); items = []; cut = false; },
+    add(name, now, detail) {
+      if (t0 === null) return;
+      if (items.length >= max) { cut = true; return; }
+      const ms = Number.isFinite(now) && Number.isFinite(t0) ? Math.round(now - t0) : '?';
+      items.push(`${clean(name)}${detail === undefined ? '' : `:${clean(detail)}`} ${ms}`);
+    },
+    get text() {
+      if (t0 === null) return '';
+      return ['mic ' + MIC_LOG_VERSION, info, ...items, ...(cut ? ['…'] : [])].filter(Boolean).join(' · ');
+    },
+  };
+}
