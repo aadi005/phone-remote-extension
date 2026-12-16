@@ -28,6 +28,7 @@ registerTab({
     let retryWait = null;
     const gate = createMicGate();
     const log = createMicLog();
+    let listens = 0;
 
     const input = el('textarea', 'ktext vtext');
     input.maxLength = 500;
@@ -101,7 +102,7 @@ registerTab({
     function listen() {
       let standalone = 'no';
       try { if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true) standalone = 'yes'; } catch { /* keep no */ }
-      log.start(Date.now(), `lang=${navigator.language} standalone=${standalone}`);
+      log.start(Date.now(), `n=${++listens} lang=${navigator.language} standalone=${standalone}`);
       if (!gate.canStart(Date.now())) {
         L('gate-wait');
         err.textContent = ''; status.textContent = CLOSING;

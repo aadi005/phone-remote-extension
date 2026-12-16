@@ -132,7 +132,7 @@ test('mic log shows start and end, and marks a stale recognizer as old-', () => 
   tap();
   const a = last();
   a.ls.start();
-  assert.match(vlog.textContent, /^mic v7 · lang=xx-YY standalone=no · tap 0 · new:xx-YY \d+ · start \d+$/);
+  assert.match(vlog.textContent, /^mic v7 · n=\d+ lang=xx-YY standalone=no · tap 0 · new:xx-YY \d+ · start \d+$/);
   hide(); // cancel: a is now stale
   a.ls.audiostart();
   assert.match(vlog.textContent, /cancel \d+ · old-audiostart \d+$/);
@@ -142,4 +142,19 @@ test('mic log shows start and end, and marks a stale recognizer as old-', () => 
   said(b, 'secret words'); end(b);
   assert.match(vlog.textContent, /result:1 \d+ · end \d+ · heard:12 \d+$/);
   assert.ok(!vlog.textContent.includes('secret'));
+  assert.match(vlog.textContent, /n=\d+ lang/);
+});
+
+test('mic log tells error:no-speech apart from heard:0, and the listen counter grows', () => {
+  advance(MIC_CLOSE_MS);
+  tap();
+  const n1 = Number(vlog.textContent.match(/n=(\d+)/)[1]);
+  last().onerror({ error: 'no-speech' });
+  assert.match(vlog.textContent, /error:no-speech \d+$/);
+  assert.ok(!/heard/.test(vlog.textContent));
+  advance(MIC_CLOSE_MS);
+  tap();
+  assert.equal(Number(vlog.textContent.match(/n=(\d+)/)[1]), n1 + 1);
+  end(last()); // empty end -> "heard nothing" path
+  assert.match(vlog.textContent, /end \d+ · heard:0 \d+$/);
 });

@@ -116,7 +116,7 @@ The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is We
   keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
   `end`.
 
-The Voice tab shows a small mic log line (version, language, event names and timings in ms) for diagnosis: screenshot
+The Voice tab shows a small mic log line (version, tap counter `n=`, language, event names and timings in ms) for diagnosis: screenshot
 it after a failed tap. It never contains what was said, only lengths.
 
 If the mic still fails:
