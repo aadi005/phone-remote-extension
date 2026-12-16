@@ -99,8 +99,10 @@ The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is We
   in WebKit in 2026; web-speech-api issue 96). On iOS 18 results may never be final and the last interim can be
   empty.
 - The phone therefore runs one recognizer at a time: a new tap waits until the previous one has ended plus 1 s
-  ("Mic is still closing…"), it never calls `abort()` on a recognizer that already ended, it keeps the last
-  non-empty words, and Stop finishes with what was heard after 2.5 s even if iOS never sends `end`.
+  ("Mic is still closing…"; 3 s if its `end` never comes), it never calls `abort()` on a recognizer that already
+  ended or errored, the English retry (unsupported phone language) starts only after the first one's `end`, it
+  keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
+  `end`.
 
 If the mic still fails:
 1. Wait a second and tap again, or tap the text box and use the keyboard's dictation key (the keyboard mic).

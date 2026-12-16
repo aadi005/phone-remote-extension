@@ -1,11 +1,12 @@
 // Phone Voice tab (docs/VOICE.md): mic (when supported) or text box -> sendVoice -> live reply and what ran.
 import { registerTab, sendVoice, haptic, onConnection } from './app.js';
 import { speechSupport, createVoiceState, createReply, resultModel, micErrorText, shouldRetryLang,
-  createTranscript, createMicGate,
+  createTranscript, createMicGate, MIC_SETTLE_MS, MIC_CLOSE_MS,
 } from './voice-logic.js';
 
 const NOTHING = micErrorText('no-speech');
 const STOP_WAIT_MS = 2500;
+const CLOSING = 'Mic is still closing. Tap again in a moment.';
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -24,6 +25,7 @@ registerTab({
     let recTok = 0;
     let tx = createTranscript();
     let stopWait = null;
+    let retryWait = null;
     const gate = createMicGate();
 
     const input = el('textarea', 'ktext vtext');
@@ -80,7 +82,8 @@ registerTab({
     // The gate hears when a cancelled one has really ended, so the next start does not race its shutdown (iOS).
     function stopListening(to, how = 'abort') {
       const r = rec; const tok = recTok; rec = null;
-      clearTimeout(stopWait);
+      clearTimeout(stopWait); stopWait = null;
+      clearTimeout(retryWait); retryWait = null;
       if (r) {
         r.onresult = r.onerror = null;
         if (how === 'ended') { r.onend = null; gate.ended(tok, Date.now()); }
@@ -93,7 +96,11 @@ registerTab({
       if (to) vs.go(to);
     }
     function listen() {
-      if (!gate.canStart(Date.now())) { err.textContent = ''; status.textContent = 'Mic is still closing. Tap again in a moment.'; return; }
+      if (!gate.canStart(Date.now())) {
+        err.textContent = ''; status.textContent = CLOSING;
+        setTimeout(() => { if (status.textContent === CLOSING) status.textContent = ''; }, MIC_SETTLE_MS);
+        return;
+      }
       if (!vs.go('listening')) return;
       err.textContent = ''; status.textContent = 'Listening…';
       begin(navigator.language || 'en-US');
@@ -116,24 +123,42 @@ registerTab({
       r.continuous = false;
       r.onresult = (ev) => { input.value = tx.add(ev.results, ev.resultIndex).slice(0, 500); };
       r.onerror = (ev) => {
-        if (shouldRetryLang(ev.error, r.lang)) { stopListening(); begin('en-US'); return; }
-        stopListening('error', 'ending');
-        status.textContent = '';
-        err.textContent = micErrorText(ev.error);
-        sync();
+        if (shouldRetryLang(ev.error, r.lang)) { retryEnglish(r); return; }
+        fail(ev.error, 'ending');
       };
       r.onend = () => finish('ended');
-      try { r.start(); } catch { r.onerror({ error: 'start' }); return; }
+      try { r.start(); } catch { fail('start', 'ended'); return; } // never started: nothing to wait for
       sync();
+    }
+    function fail(code, how) {
+      stopListening('error', how);
+      status.textContent = '';
+      err.textContent = micErrorText(code);
+      sync();
+    }
+    // The errored recognizer ends by itself: never abort it, and start the en-US one only after its end event
+    // (or MIC_CLOSE_MS, when the gate counts it as ended), so the two never overlap. Still 'listening' meanwhile.
+    function retryEnglish(old) {
+      const tok = recTok;
+      stopListening(null, 'ending');
+      let done = false;
+      const go = () => {
+        if (done) return;
+        done = true; clearTimeout(retryWait); retryWait = null;
+        if (vs.state === 'listening' && !rec) begin('en-US');
+      };
+      old.onend = () => { gate.ended(tok, Date.now()); go(); };
+      retryWait = setTimeout(go, MIC_CLOSE_MS);
     }
     mic.addEventListener('click', () => {
       haptic();
       if (vs.state !== 'listening') { listen(); return; }
+      if (!rec) { cancelListen(); return; } // waiting for the language retry: a tap cancels
+      if (stopWait) return; // already finishing
       // stop() should fire onend, which sends. iOS sometimes never fires it: finish with what we heard after STOP_WAIT_MS.
       const r = rec;
       status.textContent = 'Finishing…';
       try { r.stop(); } catch { /* already stopped */ }
-      clearTimeout(stopWait);
       stopWait = setTimeout(() => { if (rec === r) finish('abort'); }, STOP_WAIT_MS);
     });
     const cancelListen = () => {
