@@ -150,3 +150,13 @@ p { margin: .5rem 0; color: var(--muted); }
 .rememberbar input { width: 20px; height: 20px; }
 .device-row { display: flex; gap: 8px; }
 .device-row .btn:first-child { flex: 1; }
+
+/* Voice tab */
+.vmic { width: 100%; margin: .25rem 0 8px; }
+.vtext { min-height: 80px; margin-bottom: 4px; }
+.vreply { margin: 8px 0; min-height: 1.4em; overflow-wrap: anywhere; }
+.vran { list-style: none; margin: 0; padding: 0; }
+.vran li { padding: 4px 0; }
+.vok { color: var(--ok); }
+.vbad, .verr { color: var(--bad); }
+.vtext:disabled, .btn:disabled { opacity: .5; }
