@@ -129,3 +129,47 @@ export function micErrorText(code) {
 export function shouldRetryLang(code, lang) {
   return code === 'language-not-supported' && lang !== 'en-US';
 }
+
+// Transcript from SpeechRecognition result events. add(results, resultIndex) -> text to show while listening; text is
+// the answer at the end. iOS (WebKit) may never mark a result final and may send an empty last interim, so the last
+// non-empty interim is kept for when nothing was final. Bad input (no results, bad index, missing transcript) is skipped.
+export function createTranscript() {
+  let final = '';
+  let interim = '';
+  return {
+    add(results, from) {
+      const n = Number(results?.length) || 0;
+      let now = '';
+      for (let i = Number.isInteger(from) && from > 0 ? from : 0; i < n; i++) {
+        const t = results[i]?.[0]?.transcript;
+        if (typeof t !== 'string') continue;
+        if (results[i].isFinal) final += t; else now += t;
+      }
+      if (now.trim()) interim = now;
+      return final + now;
+    },
+    get text() { return (final || interim).trim(); },
+  };
+}
+
+// One recognizer at a time. On iOS a recognizer started while the previous one is still shutting down can stay
+// deaf (no result, no end; WebKit bug 317741, web-speech-api#96), so a new start waits until the previous one has
+// fired its end event plus settleMs. If that end never comes, closeMs after the close began counts as ended.
+// started() -> token; ended(token, now) from an older recognizer is ignored.
+export const MIC_SETTLE_MS = 1000;
+export const MIC_CLOSE_MS = 3000;
+export function createMicGate({ settleMs = MIC_SETTLE_MS, closeMs = MIC_CLOSE_MS } = {}) {
+  let phase = 'idle'; // idle | live | closing
+  let at = -Infinity; // idle: when the last one ended; closing: when the close began
+  let token = 0;
+  return {
+    get phase() { return phase; },
+    canStart(now) {
+      if (phase === 'live') return false;
+      return now - at >= (phase === 'closing' ? closeMs : settleMs);
+    },
+    started() { phase = 'live'; return ++token; },
+    closing(tok, now) { if (tok === token && phase === 'live') { phase = 'closing'; at = now; } },
+    ended(tok, now) { if (tok === token && phase !== 'idle') { phase = 'idle'; at = now; } },
+  };
+}
