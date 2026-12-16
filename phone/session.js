@@ -7,7 +7,7 @@
 //   | {name:'bad_pairing', reason} | {name:'replaced'} | {name:'ended', reason}
 import { joinToken } from './shared/pairing.js';
 import { clientMsg } from './shared/signal.js';
-import { encode, decode, PING_INTERVAL_MS } from './shared/protocol.js';
+import { encode, decode, PING_INTERVAL_MS, MAX_VOICE_CHARS } from './shared/protocol.js';
 import { checkOffer, wrapAnswer } from './sdp-mac.js';
 import { retryDelayMs, closeAction, budgetExhausted } from './retry.js';
 
@@ -31,6 +31,7 @@ export function createSession(deps) {
   let nextId = 0;
   let offerSeq = 0; // a newer offer invalidates the in-flight answer of an older one
   let rememberWait = null;
+  let voiceId = null; // id of the one voice request in flight (its entry lives in `pending`)
   const pending = new Map();
   const timers = { attempt: null, sig: null, retry: null, ice: null, ping: null, close: null };
 
@@ -42,6 +43,7 @@ export function createSession(deps) {
     if (rememberWait) { clearTimer(rememberWait.timer); rememberWait.resolve({ ok: false, error }); rememberWait = null; }
     for (const [, p] of pending) { clearTimer(p.timer); p.resolve({ ok: false, error }); }
     pending.clear();
+    voiceId = null;
   }
   function teardownPeer() {
     stop('attempt'); stop('ice'); stop('ping');
@@ -213,7 +215,13 @@ export function createSession(deps) {
     if (type === 'state') deps.onState(payload);
     else if (type === 'ack') {
       const p = pending.get(id);
-      if (p) { clearTimer(p.timer); pending.delete(id); p.resolve(payload); }
+      if (p && !p.voice) { clearTimer(p.timer); pending.delete(id); p.resolve(payload); }
+    } else if (type === 'voice-delta') { // only the in-flight voice request; unknown ids and late deltas are dropped
+      const p = pending.get(id);
+      if (p?.voice) { try { p.onDelta?.(payload); } catch { /* a faulty UI callback must not break the link */ } }
+    } else if (type === 'voice-result') {
+      const p = pending.get(id);
+      if (p?.voice) { clearTimer(p.timer); pending.delete(id); voiceId = null; p.resolve(payload); }
     } else if (type === 'remembered') { // T17: the laptop stored the pairing
       if (rememberWait) { clearTimer(rememberWait.timer); rememberWait.resolve({ ok: true, label: payload.label }); rememberWait = null; }
     } else if (type === 'ping') peer?.send(encode('pong', {}));
@@ -268,6 +276,24 @@ export function createSession(deps) {
         const timer = setTimer(() => { pending.delete(id); resolve({ ok: false, error: 'timeout' }); }, T.cmdTimeoutMs);
         pending.set(id, { resolve, timer });
         if (!peer.send(msg)) { clearTimer(timer); pending.delete(id); resolve({ ok: false, error: 'not_connected' }); }
+      });
+    },
+    // Voice command (docs/VOICE.md). onDelta({text, attempt}) per streamed chunk. -> the voice-result payload {ok, reply?, ran?, error?},
+    // or a local {ok:false, error: 'bad_text'|'disconnected'|'busy'|'timeout'}. One at a time; never rejects.
+    sendVoice(text, onDelta) {
+      const t = typeof text === 'string' ? text.trim() : '';
+      if (t.length < 1 || t.length > MAX_VOICE_CHARS) return Promise.resolve({ ok: false, error: 'bad_text' });
+      if (phase !== 'connected' || !peer) return Promise.resolve({ ok: false, error: 'disconnected' });
+      if (voiceId !== null) return Promise.resolve({ ok: false, error: 'busy' });
+      const id = String(++nextId);
+      let msg;
+      try { msg = encode('voice', { text: t }, id); } catch { return Promise.resolve({ ok: false, error: 'bad_text' }); }
+      return new Promise((resolve) => {
+        const end = (r) => { clearTimer(timer); pending.delete(id); if (voiceId === id) voiceId = null; resolve(r); };
+        const timer = setTimer(() => end({ ok: false, error: 'timeout' }), T.voiceTimeoutMs);
+        pending.set(id, { resolve, timer, voice: true, onDelta });
+        voiceId = id;
+        if (!peer.send(msg)) end({ ok: false, error: 'disconnected' });
       });
     },
     // T17: ask the laptop to remember this pairing. -> {ok:true,label?} once it confirmed, else {ok:false,error}. Never rejects.
