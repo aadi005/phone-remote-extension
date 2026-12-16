@@ -1,7 +1,8 @@
 // Target selection (PLAN 6.1). Pure helpers first (unit-tested), chrome.* wrappers last.
 
 const RESTRICTED = /^(chrome|chrome-extension|chrome-error|chrome-untrusted|edge|about|devtools|view-source):/i;
-const STORE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)(\/|$)/i;
+const STORE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|generativelanguage\.googleapis\.com|openrouter\.ai)(\/|$)/i;
+// The last two are the voice API hosts: required for the SW fetch, never a remote-control target.
 // A tab.url that is undefined means "no host permission to read it" (no `tabs` permission), so it is NOT restricted by
 // itself; router.js classifies those from the scripting error instead.
 export const isRestrictedUrl = (url) => typeof url === 'string' && (url === '' || RESTRICTED.test(url) || STORE.test(url));

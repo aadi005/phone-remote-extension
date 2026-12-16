@@ -13,11 +13,14 @@ export function createReplyStream() {
   function feed(chunk) {
     let out = '';
     if (typeof chunk !== 'string') return out;
-    const emit = (ch) => {
+    const emit = (ch, escaped) => {
       if (s.count >= MAX_REPLY) { s.inReply = false; s.done = true; return; }
       if (s.held) { out += s.held; s.count++; s.held = ''; if (s.count >= MAX_REPLY) { s.inReply = false; s.done = true; return; } }
       const c = ch.charCodeAt(0);
-      if (c >= 0xd800 && c <= 0xdbff) { s.held = ch; return; } // wait for the low surrogate
+      if (escaped && c >= 0xd800 && c <= 0xdbff) { // wait for the low surrogate, but never end the capped text on one
+        if (s.count < MAX_REPLY - 1) s.held = ch; else { s.inReply = false; s.done = true; }
+        return;
+      }
       out += ch; s.count++;
     };
     for (const ch of chunk) {
@@ -27,7 +30,7 @@ export function createReplyStream() {
           if (s.uni.length === 4) {
             const n = /^[0-9a-fA-F]{4}$/.test(s.uni) ? parseInt(s.uni, 16) : 0xfffd;
             s.uni = null;
-            if (s.inReply) emit(String.fromCharCode(n));
+            if (s.inReply) emit(String.fromCharCode(n), true);
           }
         } else if (s.esc) {
           s.esc = false;

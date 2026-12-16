@@ -5,6 +5,7 @@ import { runVoice as realRun } from '../llm/run.js';
 import { createGemini } from '../llm/gemini.js';
 import { createOpenRouter } from '../llm/openrouter.js';
 import { createReplyStream } from '../llm/reply-stream.js';
+import { ERRORS } from '../shared/protocol.js';
 import { cleanVoiceSettings } from '../options/settings.js';
 
 export const VOICE_TIMEOUT_MS = 30_000; // Gemini was seen taking 125 s under load
@@ -28,11 +29,11 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     const make = deps.makeProvider ?? (name === 'gemini' ? createGemini : createOpenRouter);
     const provider = make({ apiKey: key, ...(model ? { model } : {}) });
     const ex = createReplyStream();
-    let seen = 0;
+    let last = 1;
     const res = await runVoice({
       text, provider, signal: ctl.signal,
       onDelta: (chunk, attempt) => {
-        if (attempt !== seen) { seen = attempt; if (attempt > 1) ex.reset(); }
+        if (attempt !== last) { last = attempt; ex.reset(); }
         const t = ex.feed(chunk);
         if (t) post({ kind: 'voice-delta', text: t, attempt });
       },
@@ -41,7 +42,7 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     const ran = [];
     for (const c of res.commands) { // same path as a phone 'cmd'; stop at the first failure
       const r = await route({ action: c.action, args: c.args });
-      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, error: r.error });
+      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, ...(ERRORS.includes(r.error) ? { error: r.error } : {}) });
       if (!r.ok) break;
     }
     post({ kind: 'voice-result', ok: ran.every((r) => r.ok), reply: res.reply, ran });
