@@ -58,3 +58,11 @@ try {
     $(btn).addEventListener('click', async () => { if (await persist({ ...formValues(), [k]: '' })) show('Key cleared.'); });
   }
 } catch { show('Could not load settings; saving is disabled.'); for (const el of $('form').elements) el.disabled = true; }
+
+// Last voice failure reason (set by background/voice.js in session storage; key already removed).
+function showLastError(v) {
+  $('lastError').textContent = v && typeof v.detail === 'string'
+    ? `Last voice error (${new Date(v.at).toLocaleTimeString()}): ${v.error} — ${v.detail}` : '';
+}
+chrome.storage.session.get('voiceLastError').then((r) => showLastError(r.voiceLastError), () => {});
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'session' && c.voiceLastError) showLastError(c.voiceLastError.newValue); });
