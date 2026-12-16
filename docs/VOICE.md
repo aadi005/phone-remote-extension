@@ -49,7 +49,7 @@ fails, nothing runs and the phone shows the error. Result object:
 
 ```
 phone --DC 'voice' {text}--> offscreen --port {kind:'voice', id, text}--> SW
-SW: provider stream -> port {kind:'voice-delta', id, delta} -> offscreen -> DC 'voice-delta' -> phone (shown live)
+SW: provider stream -> port {kind:'voice-delta', id, text, attempt} -> offscreen -> DC 'voice-delta' -> phone (shown live)
 SW: validate (+ retry) -> port {kind:'voice-result', id, ...} -> DC 'voice-result' -> phone
 SW: run each valid command through the router, in order, like a phone 'cmd'
 ```

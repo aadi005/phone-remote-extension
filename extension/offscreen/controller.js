@@ -24,7 +24,7 @@ export function createController(deps) {
   let authed = false;
   let lastState = null;
   let limiter = null;
-  let voiceLimiter = null; // 10 voice requests per minute
+  let voiceLimiter = createRateLimiter(10, 60000); // 10 voice requests per minute, per session (survives reconnects: it caps provider cost)
   let missed = 0;
   const timers = { wait: null, connect: null, ice: null, ping: null, hb: null };
 
@@ -188,7 +188,6 @@ export function createController(deps) {
     stop('connect');
     closeSignaling(); // PLAN 1.2 step 10: signaling is no longer needed
     limiter = createRateLimiter();
-    voiceLimiter = createRateLimiter(10, 60000);
     missed = 0;
     setPhase('connected');
     if (lastState) pushState();
@@ -224,6 +223,23 @@ export function createController(deps) {
     else if (type === 'remember') send({ kind: 'remember', label: payload.label ?? '' }); // T17: SW stores k, then confirms
   }
 
+  // Picks fields (like ack), encodes, and re-decodes: the phone is never sent what its decoder would reject.
+  function relayVoice(m) {
+    const ok = (p) => { const s = encode(m.kind, p, m.id); return decode(s).ok ? s : null; };
+    const p = m.kind === 'voice-delta' ? { text: m.text, attempt: m.attempt } : { ok: !!m.ok };
+    if (m.kind === 'voice-result') {
+      if (m.reply != null) p.reply = m.reply;
+      if (m.error != null) p.error = m.error;
+      if (m.ran != null) p.ran = m.ran;
+    }
+    let s = null;
+    try { s = ok(p); } catch { /* oversize */ }
+    if (s === null && m.kind === 'voice-result') {
+      try { s = ok({ ok: false, error: 'provider_error' }); } catch { /* ignore */ }
+    }
+    if (s !== null) host.send(s);
+  }
+
   function pushState() {
     try { host?.send(encode('state', lastState)); } catch { /* oversize: drop */ }
   }
@@ -255,6 +271,7 @@ export function createController(deps) {
           }
           if (host?.isOpen) host.send(encode('bye', { reason: 'new_session' }));
           reset();
+          voiceLimiter = createRateLimiter(10, 60000);
           cfg = { room: m.room, k: m.k, config: m.config };
           stop('hb'); heartbeat();
           startWaiting();
@@ -269,13 +286,7 @@ export function createController(deps) {
           return;
         case 'voice-delta':
         case 'voice-result':
-          if (authed && host?.isOpen) {
-            const { kind, id, ...p } = m;
-            try { host.send(encode(kind, p, id)); } catch {
-              // oversize: a result still gets through without the long fields; a delta is dropped
-              if (kind === 'voice-result') try { host.send(encode(kind, { ok: !!p.ok, ...(p.error && { error: p.error }) }, id)); } catch { /* ignore */ }
-            }
-          }
+          if (authed && host?.isOpen) relayVoice(m);
           return;
         case 'remembered': // SW stored the pairing: tell the phone it may keep its copy too
           if (authed && host?.isOpen) {

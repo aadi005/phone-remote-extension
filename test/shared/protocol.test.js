@@ -194,5 +194,6 @@ test('voice-result: reply <= 200, error in VOICE_ERRORS, ran <= 5 of known actio
 
 test('worst-case voice-result fits MAX_MSG_BYTES', () => {
   const ran = Array(5).fill({ action: 'media.rateSet', ok: false, error: 'not_skippable_yet' });
-  assert.doesNotThrow(() => encode('voice-result', { ok: false, reply: 'é'.repeat(200), ran, error: 'invalid_output' }, 'i'.repeat(64)));
+  assert.doesNotThrow(() => encode('voice-result', { ok: false, reply: '\u0001'.repeat(200), ran, error: 'invalid_output' }, 'i'.repeat(64)));
+  assert.doesNotThrow(() => encode('voice-delta', { text: '\u0001'.repeat(400), attempt: 2 }, 'i'.repeat(64)));
 });
