@@ -114,7 +114,7 @@ const MIC_TEXT = Object.freeze({
   'audio-capture': 'No microphone found.',
   network: 'Speech recognition needs a connection.',
   aborted: 'Listening stopped. Tap the mic again or type.',
-  'language-not-supported': "Speech isn't available for your phone's language; trying English…",
+  'language-not-supported': "Speech recognition isn't available for this language. Type instead.",
   start: 'The browser would not start listening. Type instead.',
 });
 
