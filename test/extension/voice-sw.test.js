@@ -123,3 +123,17 @@ test('command error text is forwarded only when it is a protocol error', async (
     assert.deepEqual(last(port).ran, [{ action: 'media.play', ok: false, ...want }]);
   }
 });
+
+test('last error is saved to session storage with the key removed', async () => {
+  const saved = [];
+  const chromeApi = { storage: { local: chromeWith(settings()).storage.local, session: { set: async (o) => { saved.push(o); } } } };
+  const port = mkPort();
+  const runVoice = async () => ({ ok: false, errorKind: 'provider', error: `gemini: HTTP 400 bad key ${PLANTED} here`, commands: [] });
+  await handleVoice(port, { id: 'v1', text: 'pause' }, { chromeApi, runVoice, makeProvider: () => ({}) });
+  assert.equal(last(port).error, 'provider_error');
+  assert.equal(saved.length, 1);
+  const v = saved[0].voiceLastError;
+  assert.equal(v.error, 'provider_error');
+  assert.match(v.detail, /^gemini: gemini: HTTP 400 bad key \[redacted\] here$/);
+  assert.ok(!JSON.stringify(saved).includes(PLANTED));
+});
