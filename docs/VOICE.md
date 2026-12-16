@@ -116,6 +116,9 @@ The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is We
   keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
   `end`.
 
+The Voice tab shows a small mic log line (version, language, event names and timings in ms) for diagnosis: screenshot
+it after a failed tap. It never contains what was said, only lengths.
+
 If the mic still fails:
 1. Wait a second and tap again, or tap the text box and use the keyboard's dictation key (the keyboard mic).
 2. Settings → Apps → Safari → Microphone → Allow, so Safari does not ask again on every page load.

@@ -159,4 +159,5 @@ p { margin: .5rem 0; color: var(--muted); }
 .vran li { padding: 4px 0; }
 .vok { color: var(--ok); }
 .vbad, .verr { color: var(--bad); }
+.vlog { font-size: 11px; opacity: .7; word-break: break-word; }
 .vtext:disabled, .btn:disabled { opacity: .5; }

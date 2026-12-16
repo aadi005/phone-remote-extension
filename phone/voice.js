@@ -1,7 +1,7 @@
 // Phone Voice tab (docs/VOICE.md): mic (when supported) or text box -> sendVoice -> live reply and what ran.
 import { registerTab, sendVoice, haptic, onConnection } from './app.js';
 import { speechSupport, createVoiceState, createReply, resultModel, micErrorText, shouldRetryLang,
-  createTranscript, createMicGate, MIC_SETTLE_MS, MIC_CLOSE_MS,
+  createTranscript, createMicGate, createMicLog, MIC_SETTLE_MS, MIC_CLOSE_MS,
 } from './voice-logic.js';
 
 const NOTHING = micErrorText('no-speech');
@@ -27,6 +27,7 @@ registerTab({
     let stopWait = null;
     let retryWait = null;
     const gate = createMicGate();
+    const log = createMicLog();
 
     const input = el('textarea', 'ktext vtext');
     input.maxLength = 500;
@@ -42,6 +43,8 @@ registerTab({
     out.setAttribute('aria-live', 'polite');
     const ranList = el('ul', 'vran');
     const err = el('p', 'verr');
+    const vlog = el('p', 'msub vlog');
+    const L = (name, detail) => { log.add(name, Date.now(), detail); vlog.textContent = log.text; };
 
     const busy = () => vs.state === 'sending' || vs.state === 'streaming';
     const sync = () => {
@@ -88,7 +91,7 @@ registerTab({
         r.onresult = r.onerror = null;
         if (how === 'ended') { r.onend = null; gate.ended(tok, Date.now()); }
         else {
-          r.onend = () => gate.ended(tok, Date.now());
+          r.onend = () => { L('old-end'); gate.ended(tok, Date.now()); };
           gate.closing(tok, Date.now());
           if (how === 'abort') { try { r.abort(); } catch { /* already stopped */ } }
         }
@@ -96,17 +99,23 @@ registerTab({
       if (to) vs.go(to);
     }
     function listen() {
+      let standalone = 'no';
+      try { if (window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true) standalone = 'yes'; } catch { /* keep no */ }
+      log.start(Date.now(), `lang=${navigator.language} standalone=${standalone}`);
       if (!gate.canStart(Date.now())) {
+        L('gate-wait');
         err.textContent = ''; status.textContent = CLOSING;
         setTimeout(() => { if (status.textContent === CLOSING) status.textContent = ''; }, MIC_SETTLE_MS);
         return;
       }
       if (!vs.go('listening')) return;
       err.textContent = ''; status.textContent = 'Listening…';
+      L('tap');
       begin(navigator.language || 'en-US');
     }
     function finish(how) {
       const text = tx.text;
+      L('heard', text.length);
       stopListening(null, how);
       status.textContent = '';
       if (vs.state !== 'listening') return;
@@ -118,16 +127,21 @@ registerTab({
       tx = createTranscript();
       const r = new Rec();
       rec = r; recTok = gate.started();
+      L('new', lang);
+      for (const n of ['start', 'audiostart', 'soundstart', 'speechstart', 'speechend', 'soundend', 'audioend', 'nomatch']) {
+        r.addEventListener(n, () => L(rec === r ? n : `old-${n}`));
+      }
       r.lang = lang;
       r.interimResults = true;
       r.continuous = false;
-      r.onresult = (ev) => { input.value = tx.add(ev.results, ev.resultIndex).slice(0, 500); };
+      r.onresult = (ev) => { L('result', ev.results?.length); input.value = tx.add(ev.results, ev.resultIndex).slice(0, 500); };
       r.onerror = (ev) => {
-        if (shouldRetryLang(ev.error, r.lang)) { retryEnglish(r); return; }
+        L('error', ev.error);
+        if (shouldRetryLang(ev.error, r.lang)) { L('retry-en'); retryEnglish(r); return; }
         fail(ev.error, 'ending');
       };
-      r.onend = () => finish('ended');
-      try { r.start(); } catch { fail('start', 'ended'); return; } // never started: nothing to wait for
+      r.onend = () => { L('end'); finish('ended'); };
+      try { r.start(); } catch { L('start-throw'); fail('start', 'ended'); return; } // never started: nothing to wait for
       sync();
     }
     function fail(code, how) {
@@ -147,7 +161,7 @@ registerTab({
         done = true; clearTimeout(retryWait); retryWait = null;
         if (vs.state === 'listening' && !rec) begin('en-US');
       };
-      old.onend = () => { gate.ended(tok, Date.now()); go(); };
+      old.onend = () => { L('old-end'); gate.ended(tok, Date.now()); go(); };
       retryWait = setTimeout(go, MIC_CLOSE_MS);
     }
     mic.addEventListener('click', () => {
@@ -157,18 +171,20 @@ registerTab({
       if (stopWait) return; // already finishing
       // stop() should fire onend, which sends. iOS sometimes never fires it: finish with what we heard after STOP_WAIT_MS.
       const r = rec;
+      L('stop-tap');
       status.textContent = 'Finishing…';
       try { r.stop(); } catch { /* already stopped */ }
-      stopWait = setTimeout(() => { if (rec === r) finish('abort'); }, STOP_WAIT_MS);
+      stopWait = setTimeout(() => { if (rec === r) { L('stop-timeout'); finish('abort'); } }, STOP_WAIT_MS);
     });
     const cancelListen = () => {
       if (vs.state !== 'listening') return;
+      L('cancel');
       stopListening('idle'); status.textContent = ''; sync();
     };
     onConnection((on) => { if (!on) cancelListen(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) cancelListen(); });
 
-    root.append(...(Rec ? [mic] : []), input, send, status, out, ranList, err);
+    root.append(...(Rec ? [mic] : []), input, send, status, out, ranList, err, vlog);
     sync();
   },
 });

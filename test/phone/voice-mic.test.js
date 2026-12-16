@@ -1,7 +1,7 @@
 // Phone mic helpers (voice-logic): transcript from result events, and the one-recognizer-at-a-time gate (iOS).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTranscript, createMicGate, MIC_SETTLE_MS, MIC_CLOSE_MS } from '../../phone/voice-logic.js';
+import { createTranscript, createMicGate, createMicLog, MIC_SETTLE_MS, MIC_CLOSE_MS } from '../../phone/voice-logic.js';
 
 const res = (transcript, isFinal = false) => Object.assign([{ transcript }], { isFinal });
 
@@ -75,4 +75,28 @@ test('gate: a stale end/closing from an older recognizer is ignored', () => {
   g.ended(cur, 30);
   g.ended(cur, 99); // a second end does not move the settle time
   assert.equal(g.canStart(40), true);
+});
+
+test('micLog: empty before start; start resets; entries are ms from t0', () => {
+  const l = createMicLog();
+  assert.equal(l.text, '');
+  l.add('x', 5);
+  assert.equal(l.text, '', 'add before start is ignored');
+  l.start(1000, 'lang=en-IN standalone=no');
+  l.add('tap', 1000); l.add('start', 1003.4); l.add('result', 1640, 5);
+  assert.equal(l.text, 'mic v7 · lang=en-IN standalone=no · tap 0 · start 3 · result:5 640');
+  l.start(0, '');
+  assert.equal(l.text, 'mic v7');
+});
+
+test('micLog: keeps the first max entries then one marker; sanitizes; bad time is ?', () => {
+  const l = createMicLog({ max: 2 });
+  l.start(0, 'a<b>');
+  l.add('a', 1); l.add('b', 2); l.add('c', 3); l.add('d', 4);
+  assert.equal(l.text, 'mic v7 · ab · a 1 · b 2 · …');
+  l.start(0);
+  l.add('<x>y/z' + 'q'.repeat(60), NaN, { toString: () => 'hi!' });
+  assert.equal(l.text, `mic v7 · xyz${'q'.repeat(37)}:hi ?`);
+  l.start(NaN); l.add('e', 5);
+  assert.equal(l.text, 'mic v7 · e ?');
 });
