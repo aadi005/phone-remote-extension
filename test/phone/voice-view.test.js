@@ -59,3 +59,10 @@ test('resultError: each branch', () => {
   assert.match(resultError({ ok: false, ran: [{ action: 'media.play', ok: true }] }), /went wrong/);
   assert.match(resultError(undefined), /went wrong/);
 });
+
+test('voice.js never writes HTML; CSP line unchanged', () => {
+  const js = readFileSync(new URL('../../phone/voice.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|outerHTML|document\.write/);
+  const csp = readFileSync(new URL('../../phone/_headers', import.meta.url), 'utf8').split('\n').find((l) => l.includes('Content-Security-Policy'));
+  assert.equal(csp.trim(), "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' wss://phone-remote-signal.phone-remote-extension.workers.dev ws://localhost:8787; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'");
+});

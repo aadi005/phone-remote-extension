@@ -1,11 +1,15 @@
 // Phone Voice tab (docs/VOICE.md): mic (when supported) or text box -> sendVoice -> live reply and what ran.
-import { registerTab, sendVoice, haptic } from './app.js';
+import { registerTab, sendVoice, haptic, onConnection } from './app.js';
 import { speechSupport, createVoiceState, createReply, resultModel } from './voice-logic.js';
 
+const BLOCKED = 'Microphone is blocked. Allow it in the browser settings, or type instead.';
+const NOTHING = 'Heard nothing — try again.';
 const MIC_ERRORS = {
-  'not-allowed': 'Microphone is blocked. Allow it in the browser settings, or type instead.',
-  'service-not-allowed': 'Microphone is blocked. Allow it in the browser settings, or type instead.',
-  'no-speech': 'Heard nothing. Tap the mic and try again.',
+  'not-allowed': BLOCKED,
+  'service-not-allowed': BLOCKED,
+  'no-speech': NOTHING,
+  'audio-capture': 'No microphone found.',
+  network: 'Speech recognition needs a connection.',
 };
 
 function el(tag, cls, text) {
@@ -48,7 +52,8 @@ registerTab({
     };
 
     async function submit(raw) {
-      if (!vs.go('sending')) return;
+      raw = String(raw).trim();
+      if (!raw || !vs.go('sending')) return;
       reply.reset();
       out.textContent = ''; err.textContent = ''; status.textContent = 'Sending…';
       ranList.replaceChildren();
@@ -81,6 +86,7 @@ registerTab({
       if (!vs.go('listening')) return;
       err.textContent = ''; status.textContent = 'Listening…';
       let finalText = '';
+      let lastInterim = '';
       rec = new Rec();
       rec.lang = navigator.language || 'en-US';
       rec.interimResults = true;
@@ -91,6 +97,7 @@ registerTab({
           const t = ev.results[i][0]?.transcript || '';
           if (ev.results[i].isFinal) finalText += t; else interim += t;
         }
+        lastInterim = interim;
         input.value = (finalText + interim).slice(0, 500);
       };
       rec.onerror = (ev) => {
@@ -100,11 +107,11 @@ registerTab({
         sync();
       };
       rec.onend = () => {
-        const text = finalText.trim();
+        const text = (finalText || lastInterim).trim();
         stopListening();
         status.textContent = '';
         if (vs.state !== 'listening') return;
-        if (!text) { vs.go('idle'); sync(); return; }
+        if (!text) { vs.go('idle'); err.textContent = NOTHING; sync(); return; }
         input.value = text.slice(0, 500);
         submit(input.value); // listening -> sending
       };
@@ -113,8 +120,14 @@ registerTab({
     }
     mic.addEventListener('click', () => {
       haptic();
-      if (vs.state === 'listening') { stopListening('idle'); status.textContent = ''; input.value = ''; sync(); } else listen();
+      if (vs.state === 'listening') { status.textContent = 'Finishing…'; rec.stop(); } else listen(); // stop() fires onend, which sends
     });
+    const cancelListen = () => {
+      if (vs.state !== 'listening') return;
+      stopListening('idle'); status.textContent = ''; sync();
+    };
+    onConnection((on) => { if (!on) cancelListen(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancelListen(); });
 
     root.append(...(Rec ? [mic] : []), input, send, status, out, ranList, err);
     sync();
