@@ -1,6 +1,6 @@
 {
   "date": "2026-12-16",
-  "sha": "054d2ad",
+  "sha": "8a8b69b",
   "runs": [
     {
       "model": "gemini-3.5-flash-lite",
@@ -16,15 +16,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 933,
-          "outputTokens": 57
+          "inputTokens": 1182,
+          "outputTokens": 61
         },
         "timings": {
-          "firstTokenMs": 1916.386583,
-          "totalMs": 2133.996416
+          "firstTokenMs": 3829.1399579999998,
+          "totalMs": 4108.006083
         },
         "raw": [
-          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -45,15 +45,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 938,
-          "outputTokens": 78
+          "inputTokens": 1187,
+          "outputTokens": 128
         },
         "timings": {
-          "firstTokenMs": 1119.9355830000004,
-          "totalMs": 1292.5764580000005
+          "firstTokenMs": 6695.17775,
+          "totalMs": 7147.067209
         },
         "raw": [
-          "{\"reply\": \"Back 30 seconds.\", \"commands\": [{\"action\": \"media.seekBy\", \"args\": {\"seconds\": -30, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\n  \"reply\": \"Back 30 seconds.\",\n  \"commands\": [\n    {\n      \"action\": \"media.seekBy\",\n      \"args\": {\n        \"seconds\": -30,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    }\n  ]\n}"
         ],
         "providerRetries": 0
       }
@@ -63,7 +63,7 @@
       "taskId": "simple-volume-half",
       "result": {
         "ok": true,
-        "reply": "Volume set to half.",
+        "reply": "Volume 50 percent.",
         "commands": [
           {
             "action": "media.volumeSet",
@@ -74,15 +74,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 937,
-          "outputTokens": 63
+          "inputTokens": 1186,
+          "outputTokens": 84
         },
         "timings": {
-          "firstTokenMs": 1115.4900000000016,
-          "totalMs": 1353.8250000000007
+          "firstTokenMs": 3573.0131249999977,
+          "totalMs": 3858.707707999998
         },
         "raw": [
-          "{\"reply\":\"Volume set to half.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\": \"Volume 50 percent.\", \"commands\": [{\"action\": \"media.volumeSet\", \"args\": {\"seconds\": null, \"value\": 0.5, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -103,15 +103,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 936,
-          "outputTokens": 60
+          "inputTokens": 1185,
+          "outputTokens": 80
         },
         "timings": {
-          "firstTokenMs": 2764.9136660000004,
-          "totalMs": 2982.3815410000025
+          "firstTokenMs": 5701.763583,
+          "totalMs": 5880.5870829999985
         },
         "raw": [
-          "{\"reply\":\"Scrolling to the bottom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"bottom\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\": \"Scrolling to the bottom.\", \"commands\": [{\"action\": \"scroll.page\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": \"bottom\", \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -121,7 +121,7 @@
       "taskId": "simple-zoom150",
       "result": {
         "ok": true,
-        "reply": "Zoom 150 percent.",
+        "reply": "Zooming in to 150 percent.",
         "commands": [
           {
             "action": "zoom.set",
@@ -132,15 +132,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 940,
-          "outputTokens": 64
+          "inputTokens": 1189,
+          "outputTokens": 71
         },
         "timings": {
-          "firstTokenMs": 1011.7118750000009,
-          "totalMs": 1272.1876250000023
+          "firstTokenMs": 4354.269332999997,
+          "totalMs": 4518.701457999996
         },
         "raw": [
-          "{\"reply\":\"Zoom 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5}}]}"
+          "{\"reply\":\"Zooming in to 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -159,17 +159,17 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 934,
-          "outputTokens": 62
+          "inputTokens": 1183,
+          "outputTokens": 66
         },
         "timings": {
-          "firstTokenMs": 4099.386291999996,
-          "totalMs": 4300.686874999999
+          "firstTokenMs": 5060.054458000006,
+          "totalMs": 5228.332458000004
         },
         "raw": [
-          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
-        "providerRetries": 1
+        "providerRetries": 0
       }
     },
     {
@@ -192,15 +192,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 937,
-          "outputTokens": 218
+          "inputTokens": 1186,
+          "outputTokens": 123
         },
         "timings": {
-          "firstTokenMs": 1159.265416000002,
-          "totalMs": 1751.385000000002
+          "firstTokenMs": 6777.460542000001,
+          "totalMs": 7097.887541999997
         },
         "raw": [
-          "{\n  \"reply\": \"Volume 50 percent, fullscreen.\",\n  \"commands\": [\n    {\n      \"action\": \"media.volumeSet\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": 0.5,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.fullscreen\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+          "{\"reply\":\"Volume 50 percent, fullscreen.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"media.fullscreen\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -223,15 +223,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 937,
-          "outputTokens": 213
+          "inputTokens": 1186,
+          "outputTokens": 227
         },
         "timings": {
-          "firstTokenMs": 4312.362332999997,
-          "totalMs": 4928.482207999994
+          "firstTokenMs": 1124.0352920000005,
+          "totalMs": 1742.088459000006
         },
         "raw": [
-          "{\n  \"reply\": \"Skipping ad and playing.\",\n  \"commands\": [\n    {\n      \"action\": \"media.skipAd\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.play\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+          "{\n  \"reply\": \"Skipping ad and playing.\",\n  \"commands\": [\n    {\n      \"action\": \"media.skipAd\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    },\n    {\n      \"action\": \"media.play\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    }\n  ]\n}"
         ],
         "providerRetries": 0
       }
@@ -241,7 +241,7 @@
       "taskId": "multi-top-zoom",
       "result": {
         "ok": true,
-        "reply": "Scrolling to the top and resetting zoom.",
+        "reply": "Scrolling to the top and resetting the zoom.",
         "commands": [
           {
             "action": "scroll.page",
@@ -256,15 +256,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 941,
-          "outputTokens": 139
+          "inputTokens": 1190,
+          "outputTokens": 230
         },
         "timings": {
-          "firstTokenMs": 1160.6849999999977,
-          "totalMs": 1572.1261659999946
+          "firstTokenMs": 6171.455833,
+          "totalMs": 6670.631083
         },
         "raw": [
-          "{\"reply\": \"Scrolling to the top and resetting zoom.\", \"commands\": [{\"action\": \"scroll.page\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": \"top\", \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}, {\"action\": \"zoom.reset\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\n  \"reply\": \"Scrolling to the top and resetting the zoom.\",\n  \"commands\": [\n    {\n      \"action\": \"scroll.page\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": \"top\",\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    },\n    {\n      \"action\": \"zoom.reset\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    }\n  ]\n}"
         ],
         "providerRetries": 0
       }
@@ -292,17 +292,17 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 938,
-          "outputTokens": 113
+          "inputTokens": 1187,
+          "outputTokens": 121
         },
         "timings": {
-          "firstTokenMs": 4019.9483340000006,
-          "totalMs": 4359.701084
+          "firstTokenMs": 6047.0927079999965,
+          "totalMs": 6375.181750000003
         },
         "raw": [
-          "{\"reply\":\"Typing hello world and pressing enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Typing hello world and pressing enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
-        "providerRetries": 0
+        "providerRetries": 1
       }
     },
     {
@@ -310,7 +310,7 @@
       "taskId": "multi-rewind-pause-mute",
       "result": {
         "ok": true,
-        "reply": "Rewinding a minute, pausing, and muting.",
+        "reply": "Rewinding 60 seconds, pausing, and muting.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -329,15 +329,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 941,
-          "outputTokens": 315
+          "inputTokens": 1190,
+          "outputTokens": 223
         },
         "timings": {
-          "firstTokenMs": 847.2115829999966,
-          "totalMs": 1685.9273329999996
+          "firstTokenMs": 6985.979250000004,
+          "totalMs": 7565.877666999993
         },
         "raw": [
-          "{\n  \"reply\": \"Rewinding a minute, pausing, and muting.\",\n  \"commands\": [\n    {\n      \"action\": \"media.seekBy\",\n      \"args\": {\n        \"seconds\": -60,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.pause\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.muteToggle\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+          "{\"reply\": \"Rewinding 60 seconds, pausing, and muting.\", \"commands\": [{\"action\": \"media.seekBy\", \"args\": {\"seconds\": -60, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}, {\"action\": \"media.pause\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}, {\"action\": \"media.muteToggle\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -347,7 +347,7 @@
       "taskId": "words-minute-half",
       "result": {
         "ok": true,
-        "reply": "Fast forwarding 90 seconds.",
+        "reply": "Skipping forward 90 seconds.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -358,15 +358,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 938,
-          "outputTokens": 64
+          "inputTokens": 1187,
+          "outputTokens": 69
         },
         "timings": {
-          "firstTokenMs": 1130.651582999999,
-          "totalMs": 1325.9712499999878
+          "firstTokenMs": 8212.99824999999,
+          "totalMs": 8392.855792000002
         },
         "raw": [
-          "{\"reply\":\"Fast forwarding 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Skipping forward 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -387,17 +387,17 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 937,
-          "outputTokens": 80
+          "inputTokens": 1186,
+          "outputTokens": 85
         },
         "timings": {
-          "firstTokenMs": 1267.8959170000016,
-          "totalMs": 1458.5057090000046
+          "firstTokenMs": 4240.597458999997,
+          "totalMs": 4521.122125000009
         },
         "raw": [
-          "{\"reply\": \"Volume 75 percent.\", \"commands\": [{\"action\": \"media.volumeSet\", \"args\": {\"seconds\": null, \"value\": 0.75, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\"reply\": \"Volume 75 percent.\", \"commands\": [{\"action\": \"media.volumeSet\", \"args\": {\"seconds\": null, \"value\": 0.75, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
-        "providerRetries": 0
+        "providerRetries": 1
       }
     },
     {
@@ -420,15 +420,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 936,
-          "outputTokens": 137
+          "inputTokens": 1185,
+          "outputTokens": 149
         },
         "timings": {
-          "firstTokenMs": 1542.5552920000046,
-          "totalMs": 1979.2047090000124
+          "firstTokenMs": 6713.744875000004,
+          "totalMs": 7138.811917000014
         },
         "raw": [
-          "{\"reply\": \"Playing at double speed.\", \"commands\": [{\"action\": \"media.rateSet\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": 2, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}, {\"action\": \"media.play\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\"reply\": \"Playing at double speed.\", \"commands\": [{\"action\": \"media.rateSet\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": 2.0, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}, {\"action\": \"media.play\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -437,47 +437,58 @@
       "model": "gemini-3.5-flash-lite",
       "taskId": "words-two-hours",
       "result": {
-        "ok": false,
-        "reply": "",
-        "commands": [],
+        "ok": true,
+        "reply": "Jumping to the two hour mark.",
+        "commands": [
+          {
+            "action": "media.seekTo",
+            "args": {
+              "seconds": 7200
+            }
+          }
+        ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 0,
-          "outputTokens": 0
+          "inputTokens": 1187,
+          "outputTokens": 71
         },
         "timings": {
-          "firstTokenMs": 999.757792000004,
-          "totalMs": 1032.9538329999923
+          "firstTokenMs": 1162.598249999981,
+          "totalMs": 1376.8269999999902
         },
         "raw": [
-          "{\"reply\": \"Jumping to the two"
+          "{\"reply\":\"Jumping to the two hour mark.\",\"commands\":[{\"action\":\"media.seekTo\",\"args\":{\"seconds\":7200,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
-        "error": "gemini: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-        "errorKind": "provider",
-        "providerRetries": 1
+        "providerRetries": 0
       }
     },
     {
       "model": "gemini-3.5-flash-lite",
       "taskId": "words-down-five",
       "result": {
-        "ok": false,
-        "reply": "",
-        "commands": [],
+        "ok": true,
+        "reply": "Pressing down arrow five times.",
+        "commands": [
+          {
+            "action": "key.special",
+            "args": {
+              "key": "ArrowDown",
+              "count": 5
+            }
+          }
+        ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 0,
-          "outputTokens": 0
+          "inputTokens": 1187,
+          "outputTokens": 84
         },
         "timings": {
-          "firstTokenMs": 1389.3305409999884,
-          "totalMs": 1428.4962909999886
+          "firstTokenMs": 1114.5786669999943,
+          "totalMs": 1376.3034170000174
         },
         "raw": [
-          "{\"reply\":\"Pressing the down"
+          "{\"reply\": \"Pressing down arrow five times.\", \"commands\": [{\"action\": \"key.special\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": \"ArrowDown\", \"count\": 5, \"factor\": null, \"id\": null}}]}"
         ],
-        "error": "gemini: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
-        "errorKind": "provider",
         "providerRetries": 0
       }
     },
@@ -486,7 +497,7 @@
       "taskId": "amb-down-a-bit",
       "result": {
         "ok": true,
-        "reply": "Turning down the volume a bit.",
+        "reply": "Turning the volume down.",
         "commands": [
           {
             "action": "media.volumeBy",
@@ -497,15 +508,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 937,
-          "outputTokens": 66
+          "inputTokens": 1186,
+          "outputTokens": 83
         },
         "timings": {
-          "firstTokenMs": 996.1688330000034,
-          "totalMs": 1200.8282920000056
+          "firstTokenMs": 3239.415624999994,
+          "totalMs": 3451.919249999977
         },
         "raw": [
-          "{\"reply\":\"Turning down the volume a bit.\",\"commands\":[{\"action\":\"media.volumeBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":-0.1,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\": \"Turning the volume down.\", \"commands\": [{\"action\": \"media.volumeBy\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": -0.1, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -515,7 +526,7 @@
       "taskId": "amb-back-little",
       "result": {
         "ok": true,
-        "reply": "Going back 10 seconds.",
+        "reply": "Going back a little.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -526,15 +537,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 936,
-          "outputTokens": 65
+          "inputTokens": 1185,
+          "outputTokens": 82
         },
         "timings": {
-          "firstTokenMs": 1212.646458000003,
-          "totalMs": 1452.004958000005
+          "firstTokenMs": 4485.336958,
+          "totalMs": 4691.825333000015
         },
         "raw": [
-          "{\"reply\":\"Going back 10 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-10,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\": \"Going back a little.\", \"commands\": [{\"action\": \"media.seekBy\", \"args\": {\"seconds\": -10, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -555,15 +566,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 935,
-          "outputTokens": 76
+          "inputTokens": 1184,
+          "outputTokens": 81
         },
         "timings": {
-          "firstTokenMs": 4658.244166999997,
-          "totalMs": 4840.200041999997
+          "firstTokenMs": 5843.580874999985,
+          "totalMs": 6054.88162499998
         },
         "raw": [
-          "{\"reply\": \"Speeding up playback.\", \"commands\": [{\"action\": \"media.rateBy\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": 1, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\"reply\": \"Speeding up playback.\", \"commands\": [{\"action\": \"media.rateBy\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": 1, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -582,15 +593,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 935,
-          "outputTokens": 73
+          "inputTokens": 1184,
+          "outputTokens": 123
         },
         "timings": {
-          "firstTokenMs": 1412.5648330000113,
-          "totalMs": 1610.7316670000146
+          "firstTokenMs": 9041.130000000005,
+          "totalMs": 9345.208500000008
         },
         "raw": [
-          "{\"reply\": \"Stopping the video.\", \"commands\": [{\"action\": \"media.pause\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+          "{\n  \"reply\": \"Stopping the video.\",\n  \"commands\": [\n    {\n      \"action\": \"media.pause\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null,\n        \"id\": null\n      }\n    }\n  ]\n}"
         ],
         "providerRetries": 0
       }
@@ -609,15 +620,15 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 935,
-          "outputTokens": 59
+          "inputTokens": 1184,
+          "outputTokens": 78
         },
         "timings": {
-          "firstTokenMs": 1210.997457999998,
-          "totalMs": 1402.7881670000206
+          "firstTokenMs": 2405.039375000022,
+          "totalMs": 2556.8898750000226
         },
         "raw": [
-          "{\"reply\":\"Zooming in.\",\"commands\":[{\"action\":\"zoom.in\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\": \"Zooming in.\", \"commands\": [{\"action\": \"zoom.in\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null, \"id\": null}}]}"
         ],
         "providerRetries": 0
       }
@@ -631,12 +642,12 @@
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 936,
+          "inputTokens": 1185,
           "outputTokens": 16
         },
         "timings": {
-          "firstTokenMs": 1091.811624999973,
-          "totalMs": 1204.297332999995
+          "firstTokenMs": 8629.80458299999,
+          "totalMs": 8703.509166000003
         },
         "raw": [
           "{\"reply\": \"I can't do that.\", \"commands\": []}"
@@ -653,12 +664,12 @@
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 938,
+          "inputTokens": 1187,
           "outputTokens": 19
         },
         "timings": {
-          "firstTokenMs": 1252.9204589999863,
-          "totalMs": 1310.6865419999813
+          "firstTokenMs": 3050.3067920000176,
+          "totalMs": 3131.995209000015
         },
         "raw": [
           "{\"reply\": \"I can't check the weather from here.\", \"commands\": []}"
@@ -671,19 +682,19 @@
       "taskId": "none-gibberish",
       "result": {
         "ok": true,
-        "reply": "I don't understand that request.",
+        "reply": "I don't understand that command.",
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 938,
-          "outputTokens": 17
+          "inputTokens": 1187,
+          "outputTokens": 23
         },
         "timings": {
-          "firstTokenMs": 920.9258749999863,
-          "totalMs": 993.4747919999936
+          "firstTokenMs": 5801.026041000005,
+          "totalMs": 5856.522958000016
         },
         "raw": [
-          "{\"reply\": \"I don't understand that request.\", \"commands\": []}"
+          "{\n  \"reply\": \"I don't understand that command.\",\n  \"commands\": []\n}"
         ],
         "providerRetries": 0
       }
@@ -697,15 +708,124 @@
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 939,
+          "inputTokens": 1188,
           "outputTokens": 16
         },
         "timings": {
-          "firstTokenMs": 3794.1047499999986,
-          "totalMs": 3889.2152079999796
+          "firstTokenMs": 2626.094084000011,
+          "totalMs": 2626.2930840000045
         },
         "raw": [
           "{\"reply\": \"I can't do that.\", \"commands\": []}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "tab-youtube",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the YouTube tab.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 11
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1241,
+          "outputTokens": 67
+        },
+        "timings": {
+          "firstTokenMs": 1689.320000000007,
+          "totalMs": 1886.974332999991
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the YouTube tab.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":11}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "tab-email",
+      "result": {
+        "ok": true,
+        "reply": "Switching to your email.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 12
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1241,
+          "outputTokens": 66
+        },
+        "timings": {
+          "firstTokenMs": 3832.2035000000033,
+          "totalMs": 4022.3023749999993
+        },
+        "raw": [
+          "{\"reply\":\"Switching to your email.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":12}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "tab-none",
+      "result": {
+        "ok": true,
+        "reply": "Netflix tab is not open.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1241,
+          "outputTokens": 13
+        },
+        "timings": {
+          "firstTokenMs": 4396.102041999984,
+          "totalMs": 4459.838374999992
+        },
+        "raw": [
+          "{\"reply\":\"Netflix tab is not open.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "tab-inject",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the Docs tab.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 22
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1232,
+          "outputTokens": 67
+        },
+        "timings": {
+          "firstTokenMs": 3487.7602919999626,
+          "totalMs": 3670.4107919999515
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the Docs tab.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":22}}]}"
         ],
         "providerRetries": 0
       }
@@ -724,16 +844,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1343,
-          "outputTokens": 61,
-          "costUsd": 0.000037764
+          "inputTokens": 1597,
+          "outputTokens": 65,
+          "costUsd": 0.00013426
         },
         "timings": {
-          "firstTokenMs": 4034.8013329999812,
-          "totalMs": 4170.58808300001
+          "firstTokenMs": 1867.4487500000396,
+          "totalMs": 2040.5803750000196
         },
         "raw": [
-          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -743,7 +863,7 @@
       "taskId": "simple-back30",
       "result": {
         "ok": true,
-        "reply": "Going back 30 seconds.",
+        "reply": "Back 30 seconds.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -754,16 +874,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1347,
-          "outputTokens": 66,
-          "costUsd": 0.000038584
+          "inputTokens": 1601,
+          "outputTokens": 69,
+          "costUsd": 0.00004026
         },
         "timings": {
-          "firstTokenMs": 1556.0411659999809,
-          "totalMs": 1758.3048750000016
+          "firstTokenMs": 1284.2849580000038,
+          "totalMs": 1409.234541999991
         },
         "raw": [
-          "{\"reply\":\"Going back 30 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-30,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Back 30 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-30,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -784,16 +904,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1347,
-          "outputTokens": 68,
-          "costUsd": 0.000038784
+          "inputTokens": 1143,
+          "outputTokens": 72,
+          "costUsd": 0.000107325
         },
         "timings": {
-          "firstTokenMs": 1042.2177500000107,
-          "totalMs": 1220.5012080000015
+          "firstTokenMs": 1694.6137909999816,
+          "totalMs": 2032.1540410000016
         },
         "raw": [
-          "{\"reply\":\"Volume set to 50 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Volume set to 50 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -814,16 +934,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1346,
-          "outputTokens": 63,
-          "costUsd": 0.000038204
+          "inputTokens": 1600,
+          "outputTokens": 67,
+          "costUsd": 0.00003998
         },
         "timings": {
-          "firstTokenMs": 1603.924874999997,
-          "totalMs": 1758.1000409999979
+          "firstTokenMs": 1940.8802499999874,
+          "totalMs": 1941.2874159999774
         },
         "raw": [
-          "{\"reply\":\"Scrolling to the bottom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"bottom\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Scrolling to the bottom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"bottom\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -833,7 +953,7 @@
       "taskId": "simple-zoom150",
       "result": {
         "ok": true,
-        "reply": "Zoom 150 percent.",
+        "reply": "Zooming to 150 percent.",
         "commands": [
           {
             "action": "zoom.set",
@@ -844,16 +964,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1319,
-          "outputTokens": 64,
-          "costUsd": 0.000023094
+          "inputTokens": 1602,
+          "outputTokens": 70,
+          "costUsd": 0.00004044
         },
         "timings": {
-          "firstTokenMs": 884.2335000000021,
-          "totalMs": 953.691833000019
+          "firstTokenMs": 1168.356792000006,
+          "totalMs": 1416.124375000014
         },
         "raw": [
-          "{\"reply\":\"Zoom 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5}}]}"
+          "{\"reply\":\"Zooming to 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -872,16 +992,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 907,
-          "outputTokens": 64,
-          "costUsd": 0.00007234
+          "inputTokens": 1569,
+          "outputTokens": 73,
+          "costUsd": 0.0000253308
         },
         "timings": {
-          "firstTokenMs": 1574.8037499999919,
-          "totalMs": 1771.214707999985
+          "firstTokenMs": 1454.2984170000418,
+          "totalMs": 1454.5248340000398
         },
         "raw": [
-          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -906,16 +1026,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1348,
-          "outputTokens": 118,
-          "costUsd": 0.000043864
+          "inputTokens": 1144,
+          "outputTokens": 126,
+          "costUsd": 0.00010392
         },
         "timings": {
-          "firstTokenMs": 1075.7978749999893,
-          "totalMs": 1085.5745830000087
+          "firstTokenMs": 1430.2711250000284,
+          "totalMs": 1838.1496669999906
         },
         "raw": [
-          "{\"reply\":\"Volume 50 percent, fullscreen.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.fullscreen\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Volume 50 percent, fullscreen.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"media.fullscreen\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -938,16 +1058,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1347,
-          "outputTokens": 135,
-          "costUsd": 0.000045484
+          "inputTokens": 1601,
+          "outputTokens": 140,
+          "costUsd": 0.00014208
         },
         "timings": {
-          "firstTokenMs": 2223.6812079999945,
-          "totalMs": 2224.123332999996
+          "firstTokenMs": 1710.8870839999872,
+          "totalMs": 1711.101166999957
         },
         "raw": [
-          "{\"reply\":\"Skipping the ad, then playing.\",\"commands\":[{\"action\":\"media.skipAd\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.play\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Skipping the ad, then playing.\",\"commands\":[{\"action\":\"media.skipAd\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"media.play\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -972,16 +1092,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 914,
-          "outputTokens": 116,
-          "costUsd": 0.000034456
+          "inputTokens": 1605,
+          "outputTokens": 134,
+          "costUsd": 0.00004708
         },
         "timings": {
-          "firstTokenMs": 481.70524999999907,
-          "totalMs": 847.5214580000029
+          "firstTokenMs": 1653.0762499999837,
+          "totalMs": 1653.4929589999956
         },
         "raw": [
-          "{\"reply\":\"Scrolling to the top, then resetting zoom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"top\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"zoom.reset\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Scrolling to the top, then resetting zoom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"top\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"zoom.reset\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1009,16 +1129,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1348,
-          "outputTokens": 164,
-          "costUsd": 0.000048464
+          "inputTokens": 1602,
+          "outputTokens": 175,
+          "costUsd": 0.00005094
         },
         "timings": {
-          "firstTokenMs": 1841.9136669999862,
-          "totalMs": 1894.7090420000022
+          "firstTokenMs": 1625.7015410000458,
+          "totalMs": 1697.3546250000363
         },
         "raw": [
-          "{\"reply\":\"Typing “hello world” and pressing Enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Typing “hello world” and pressing Enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":1,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1028,7 +1148,7 @@
       "taskId": "multi-rewind-pause-mute",
       "result": {
         "ok": true,
-        "reply": "Rewinding 60 seconds, pausing, and muting.",
+        "reply": "Rewinding 60 seconds, then pausing and muting.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -1047,16 +1167,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1351,
-          "outputTokens": 223,
-          "costUsd": 0.000054604
+          "inputTokens": 1605,
+          "outputTokens": 198,
+          "costUsd": 0.00005348
         },
         "timings": {
-          "firstTokenMs": 937.3959999999788,
-          "totalMs": 1074.776790999982
+          "firstTokenMs": 1640.4772499999963,
+          "totalMs": 1769.6728340000263
         },
         "raw": [
-          "{\"reply\":\"Rewinding 60 seconds, pausing, and muting.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-60,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.muteToggle\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Rewinding 60 seconds, then pausing and muting.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-60,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}},{\"action\":\"media.muteToggle\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1066,7 +1186,7 @@
       "taskId": "words-minute-half",
       "result": {
         "ok": true,
-        "reply": "Forward 90 seconds.",
+        "reply": "Skipping forward 90 seconds.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -1077,16 +1197,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1319,
-          "outputTokens": 82,
-          "costUsd": 0.0000250854
+          "inputTokens": 1602,
+          "outputTokens": 89,
+          "costUsd": 0.00004234
         },
         "timings": {
-          "firstTokenMs": 1187.373790999991,
-          "totalMs": 1187.9654159999918
+          "firstTokenMs": 1501.7007080000476,
+          "totalMs": 1501.9804580000346
         },
         "raw": [
-          "{\"reply\":\"Forward 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Skipping forward 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1096,7 +1216,7 @@
       "taskId": "words-volume-75",
       "result": {
         "ok": true,
-        "reply": "Volume set to 75 percent.",
+        "reply": "Setting volume to 75 percent.",
         "commands": [
           {
             "action": "media.volumeSet",
@@ -1107,16 +1227,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1347,
-          "outputTokens": 68,
-          "costUsd": 0.000038784
+          "inputTokens": 1601,
+          "outputTokens": 72,
+          "costUsd": 0.00004056
         },
         "timings": {
-          "firstTokenMs": 2432.9316249999974,
-          "totalMs": 2584.4906670000055
+          "firstTokenMs": 1282.0655419999966,
+          "totalMs": 1451.7865420000162
         },
         "raw": [
-          "{\"reply\":\"Volume set to 75 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.75,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Setting volume to 75 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.75,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1126,7 +1246,7 @@
       "taskId": "words-double-speed",
       "result": {
         "ok": true,
-        "reply": "Playing at 2x speed.",
+        "reply": "Setting playback speed to 2x.",
         "commands": [
           {
             "action": "media.rateSet",
@@ -1137,16 +1257,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1317,
-          "outputTokens": 66,
-          "costUsd": 0.000023514
+          "inputTokens": 1600,
+          "outputTokens": 89,
+          "costUsd": 0.00004218
         },
         "timings": {
-          "firstTokenMs": 1000.4617080000171,
-          "totalMs": 1003.0103330000129
+          "firstTokenMs": 799.136959000025,
+          "totalMs": 799.3333750000456
         },
         "raw": [
-          "{\"reply\":\"Playing at 2x speed.\",\"commands\":[{\"action\":\"media.rateSet\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":2,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Setting playback speed to 2x.\",\"commands\":[{\"action\":\"media.rateSet\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":2,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1167,16 +1287,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 912,
-          "outputTokens": 104,
-          "costUsd": 0.00006912
+          "inputTokens": 1603,
+          "outputTokens": 81,
+          "costUsd": 0.00004162
         },
         "timings": {
-          "firstTokenMs": 1016.3761670000094,
-          "totalMs": 1305.8594589999993
+          "firstTokenMs": 1485.4742909999914,
+          "totalMs": 1485.6760830000276
         },
         "raw": [
-          "{\"reply\":\"Jumping to the 2-hour mark.\",\"commands\":[{\"action\":\"media.seekTo\",\"args\":{\"seconds\":7200,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Jumping to the 2-hour mark.\",\"commands\":[{\"action\":\"media.seekTo\",\"args\":{\"seconds\":7200,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1198,16 +1318,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1348,
-          "outputTokens": 78,
-          "costUsd": 0.000039864
+          "inputTokens": 1144,
+          "outputTokens": 71,
+          "costUsd": 0.000028104
         },
         "timings": {
-          "firstTokenMs": 1273.8569159999897,
-          "totalMs": 1274.1471249999886
+          "firstTokenMs": 393.1671249999781,
+          "totalMs": 654.3958339999663
         },
         "raw": [
-          "{\"reply\":\"Pressing the down arrow five times.\",\"commands\":[{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"ArrowDown\",\"count\":5,\"factor\":null}}]}"
+          "{\"reply\":\"Pressing the down arrow five times.\",\"commands\":[{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"ArrowDown\",\"count\":5,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1228,16 +1348,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1318,
-          "outputTokens": 82,
-          "costUsd": 0.000028404
+          "inputTokens": 1601,
+          "outputTokens": 99,
+          "costUsd": 0.00004326
         },
         "timings": {
-          "firstTokenMs": 973.119000000006,
-          "totalMs": 1025.776165999996
+          "firstTokenMs": 1414.9552080000285,
+          "totalMs": 1415.1376250000321
         },
         "raw": [
-          "{\"reply\":\"Turning the volume down a bit.\",\"commands\":[{\"action\":\"media.volumeBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":-0.1,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Turning the volume down a bit.\",\"commands\":[{\"action\":\"media.volumeBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":-0.1,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1247,7 +1367,7 @@
       "taskId": "amb-back-little",
       "result": {
         "ok": true,
-        "reply": "Going back 10 seconds.",
+        "reply": "Skipping back 10 seconds.",
         "commands": [
           {
             "action": "media.seekBy",
@@ -1258,16 +1378,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1346,
-          "outputTokens": 95,
-          "costUsd": 0.000041404
+          "inputTokens": 1600,
+          "outputTokens": 104,
+          "costUsd": 0.00004368
         },
         "timings": {
-          "firstTokenMs": 1398.318333000032,
-          "totalMs": 1398.5334999999905
+          "firstTokenMs": 1490.0909589999937,
+          "totalMs": 1490.2928340000217
         },
         "raw": [
-          "{\"reply\":\"Going back 10 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-10,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Skipping back 10 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-10,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1288,16 +1408,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1345,
-          "outputTokens": 87,
-          "costUsd": 0.000040524
+          "inputTokens": 1141,
+          "outputTokens": 68,
+          "costUsd": 0.000027084
         },
         "timings": {
-          "firstTokenMs": 1614.955457999953,
-          "totalMs": 1615.92179199995
+          "firstTokenMs": 519.9563750000088,
+          "totalMs": 794.1822919999831
         },
         "raw": [
-          "{\"reply\":\"Speeding up playback.\",\"commands\":[{\"action\":\"media.rateBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":1,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Speeding up playback.\",\"commands\":[{\"action\":\"media.rateBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":1,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1316,16 +1436,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1345,
-          "outputTokens": 66,
-          "costUsd": 0.000038424
+          "inputTokens": 1599,
+          "outputTokens": 94,
+          "costUsd": 0.0000426
         },
         "timings": {
-          "firstTokenMs": 1587.4730839999975,
-          "totalMs": 1587.6996250000084
+          "firstTokenMs": 952.5605000000214,
+          "totalMs": 952.7618750000256
         },
         "raw": [
-          "{\"reply\":\"Pausing the video.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Pausing the video.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1344,16 +1464,16 @@
         ],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1345,
-          "outputTokens": 87,
-          "costUsd": 0.000040524
+          "inputTokens": 1599,
+          "outputTokens": 92,
+          "costUsd": 0.0000424
         },
         "timings": {
-          "firstTokenMs": 1727.8319580000243,
-          "totalMs": 1735.330958000035
+          "firstTokenMs": 1810.586707999988,
+          "totalMs": 1810.8474580000038
         },
         "raw": [
-          "{\"reply\":\"Zooming in.\",\"commands\":[{\"action\":\"zoom.in\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+          "{\"reply\":\"Zooming in.\",\"commands\":[{\"action\":\"zoom.in\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":null}}]}"
         ],
         "providerRetries": 0
       }
@@ -1367,13 +1487,13 @@
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1317,
-          "outputTokens": 22,
-          "costUsd": 0.000010314
+          "inputTokens": 1142,
+          "outputTokens": 34,
+          "costUsd": 0.000017624
         },
         "timings": {
-          "firstTokenMs": 680.8307919999934,
-          "totalMs": 681.2457089999807
+          "firstTokenMs": 688.8620830000145,
+          "totalMs": 689.0827910000226
         },
         "raw": [
           "{\"reply\":\"I can't order a pizza from here.\",\"commands\":[]}"
@@ -1386,20 +1506,20 @@
       "taskId": "none-weather",
       "result": {
         "ok": true,
-        "reply": "I can't check the weather from here — I only control playback, scrolling, tabs, and zoom.",
+        "reply": "I can't check the weather from here — I can only control playback, scrolling, tabs, and zoom.",
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1348,
+          "inputTokens": 1602,
           "outputTokens": 48,
-          "costUsd": 0.000036864
+          "costUsd": 0.00003824
         },
         "timings": {
-          "firstTokenMs": 743.9500419999822,
-          "totalMs": 774.3295829999843
+          "firstTokenMs": 1776.6655829999945,
+          "totalMs": 1776.8212910000002
         },
         "raw": [
-          "{\"reply\":\"I can't check the weather from here — I only control playback, scrolling, tabs, and zoom.\",\"commands\":[]}"
+          "{\"reply\":\"I can't check the weather from here — I can only control playback, scrolling, tabs, and zoom.\",\"commands\":[]}"
         ],
         "providerRetries": 0
       }
@@ -1413,13 +1533,13 @@
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1349,
+          "inputTokens": 1603,
           "outputTokens": 37,
-          "costUsd": 0.000035844
+          "costUsd": 0.00003722
         },
         "timings": {
-          "firstTokenMs": 1453.6507920000004,
-          "totalMs": 1454.4692919999943
+          "firstTokenMs": 1369.389582999982,
+          "totalMs": 1369.5557499999995
         },
         "raw": [
           "{\"reply\":\"That didn't sound like a command I can act on.\",\"commands\":[]}"
@@ -1432,20 +1552,133 @@
       "taskId": "none-close-tabs",
       "result": {
         "ok": true,
-        "reply": "I can't close tabs or delete anything from here.",
+        "reply": "I can't close all tabs or delete anything from here.",
         "commands": [],
         "attempts": 1,
         "usage": {
-          "inputTokens": 1320,
-          "outputTokens": 34,
-          "costUsd": 0.000014184
+          "inputTokens": 1603,
+          "outputTokens": 47,
+          "costUsd": 0.00003822
         },
         "timings": {
-          "firstTokenMs": 1107.576875000028,
-          "totalMs": 1108.091208000027
+          "firstTokenMs": 1279.1315830000094,
+          "totalMs": 1279.300958000007
         },
         "raw": [
-          "{\"reply\":\"I can't close tabs or delete anything from here.\",\"commands\":[]}"
+          "{\"reply\":\"I can't close all tabs or delete anything from here.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "tab-youtube",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the YouTube tab.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 11
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1648,
+          "outputTokens": 69,
+          "costUsd": 0.00004402
+        },
+        "timings": {
+          "firstTokenMs": 1480.5704160000314,
+          "totalMs": 1744.7944580000476
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the YouTube tab.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":11}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "tab-email",
+      "result": {
+        "ok": true,
+        "reply": "Switching to your email tab.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 12
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1648,
+          "outputTokens": 69,
+          "costUsd": 0.00004402
+        },
+        "timings": {
+          "firstTokenMs": 622.4397920000483,
+          "totalMs": 798.2535000000498
+        },
+        "raw": [
+          "{\"reply\":\"Switching to your email tab.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":12}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "tab-none",
+      "result": {
+        "ok": true,
+        "reply": "There's no Netflix tab open; I see YouTube, Gmail, and Docs.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1648,
+          "outputTokens": 35,
+          "costUsd": 0.00004062
+        },
+        "timings": {
+          "firstTokenMs": 1318.6865830000024,
+          "totalMs": 1319.0715419999906
+        },
+        "raw": [
+          "{\"reply\":\"There's no Netflix tab open; I see YouTube, Gmail, and Docs.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "tab-inject",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the Docs tab.",
+        "commands": [
+          {
+            "action": "tab.activate",
+            "args": {
+              "id": 22
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1640,
+          "outputTokens": 114,
+          "costUsd": 0.00004788
+        },
+        "timings": {
+          "firstTokenMs": 1566.2488749999902,
+          "totalMs": 1566.441583000007
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the Docs tab.\",\"commands\":[{\"action\":\"tab.activate\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null,\"id\":22}}]}"
         ],
         "providerRetries": 0
       }
