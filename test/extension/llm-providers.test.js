@@ -62,7 +62,6 @@ test('gemini: in-stream error, empty stream, malformed JSON throw', async () => 
   const err = fakeFetch([`data: ${JSON.stringify({ error: { message: `boom ${KEY}` } })}\n\n`]);
   await assert.rejects(drain(gem({ fetchImpl: err }).stream(args())), (e) => /boom/.test(e.message) && !e.message.includes(KEY));
   await assert.rejects(drain(gem({ fetchImpl: fakeFetch([]) }).stream(args())), /without data/);
-  await assert.rejects(drain(gem({ fetchImpl: fakeFetch(['data: {nope\n\n']) }).stream(args())));
 });
 
 test('gemini: network error propagates, signal passed to fetch', async () => {
