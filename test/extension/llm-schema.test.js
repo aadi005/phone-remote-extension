@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VOICE_ACTIONS, VOICE_SCHEMA, validateVoiceReply } from '../../extension/llm/schema.js';
+import { ACTIONS } from '../../extension/shared/protocol.js';
+import { VOICE_ACTIONS, MAX_RAW_CHARS, VOICE_SCHEMA, validateVoiceReply } from '../../extension/llm/schema.js';
 
 const reply = (commands, r = 'ok') => JSON.stringify({ reply: r, commands });
 const errOf = (s) => {
@@ -69,4 +70,34 @@ test('validateCmd failures report action, index and code', () => {
   assert.match(errOf(reply([{ action: 'media.volumeSet', args: { value: 2 } }])), /bad_args/);
   assert.match(errOf(reply([{ action: 'key.special', args: { key: 'F5' } }])), /bad_args/);
   assert.match(errOf(reply([{ action: 'scroll.page', args: { to: null } }])), /bad_args/);
+});
+
+test('VOICE_ACTIONS has 24 entries, all real protocol actions', () => {
+  assert.equal(VOICE_ACTIONS.length, 24);
+  for (const a of VOICE_ACTIONS) assert.ok(Object.hasOwn(ACTIONS, a), a);
+});
+
+test('over-long output is rejected before parsing', () => {
+  assert.equal(errOf('x'.repeat(MAX_RAW_CHARS + 1)), 'output too long');
+  assert.equal(errOf(' '.repeat(MAX_RAW_CHARS + 1) + '{}'), 'output too long');
+});
+
+test('echoed values in errors are cut to 80 chars', () => {
+  const long = 'q'.repeat(300);
+  const msgs = [
+    errOf(reply([{ action: long, args: {} }])),
+    errOf(JSON.stringify({ reply: 'x', commands: [], [long]: 1 })),
+    errOf(reply([{ action: 'media.play', args: {}, [long]: 1 }])),
+  ];
+  for (const m of msgs) assert.ok(!m.includes('q'.repeat(81)), m.slice(0, 120));
+});
+
+test('prototype-ish names are rejected or inert', () => {
+  for (const action of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    assert.match(errOf(reply([{ action, args: {} }])), /not an allowed action/);
+  }
+  const v = validateVoiceReply('{"reply":"x","commands":[{"action":"media.pause","args":{"__proto__":{"a":1},"constructor":2}}]}');
+  assert.deepEqual(v.commands, [{ action: 'media.pause', args: {} }]);
+  assert.equal({}.a, undefined);
+  assert.match(errOf('{"reply":"x","commands":[],"__proto__":1,"constructor":2}'), /unexpected top-level key/);
 });

@@ -1,8 +1,14 @@
 // Voice LLM output schema and validation. No imports besides the protocol; runs in the SW and Node.
-import { ACTIONS, validateCmd } from '../shared/protocol.js';
+import { validateCmd } from '../shared/protocol.js';
 
-const EXCLUDED = ['tab.activate', 'tab.list', 'scroll.by', 'scroll.fling'];
-export const VOICE_ACTIONS = Object.freeze(Object.keys(ACTIONS).filter((a) => !EXCLUDED.includes(a)));
+// Explicit allow-list: a new protocol action is never callable by the LLM unless added here on purpose.
+export const VOICE_ACTIONS = Object.freeze([
+  'media.toggle', 'media.play', 'media.pause', 'media.seekBy', 'media.seekTo', 'media.volumeSet',
+  'media.volumeBy', 'media.muteToggle', 'media.rateBy', 'media.rateSet', 'media.skipAd', 'media.next',
+  'media.prev', 'media.fullscreen', 'scroll.stop', 'scroll.page', 'key.text', 'key.special',
+  'tab.next', 'tab.prev', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.set',
+]);
+export const MAX_RAW_CHARS = 4096;
 export const MAX_REPLY_CHARS = 200;
 export const MAX_COMMANDS = 5;
 
@@ -43,19 +49,22 @@ export const VOICE_SCHEMA = Object.freeze({
 
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bad = (error) => ({ ok: false, error });
+// Echoed model output in errors is cut so a retry prompt stays small.
+const cut = (v) => String(v).slice(0, 80);
 
 // text -> {ok:true, reply, commands:[{action,args}]} | {ok:false, error}. The error is meant to be sent back to the model.
 export function validateVoiceReply(text) {
   if (typeof text !== 'string' || text.trim() === '') return bad('output is empty; reply with one JSON object');
+  if (text.length > MAX_RAW_CHARS) return bad('output too long');
   let o;
   try {
     o = JSON.parse(text);
   } catch (e) {
-    return bad(`output is not valid JSON (${e.message})`);
+    return bad(`output is not valid JSON (${cut(e.message)})`);
   }
   if (!isPlain(o)) return bad('output must be a JSON object with "reply" and "commands"');
   const extra = Object.keys(o).filter((k) => k !== 'reply' && k !== 'commands');
-  if (extra.length) return bad(`unexpected top-level key(s): ${extra.join(', ')}; only "reply" and "commands" are allowed`);
+  if (extra.length) return bad(`unexpected top-level key(s): ${cut(extra.join(', '))}; only "reply" and "commands" are allowed`);
   if (typeof o.reply !== 'string') return bad('"reply" must be a string');
   if (o.reply.length > MAX_REPLY_CHARS) return bad(`"reply" is ${o.reply.length} chars; the limit is ${MAX_REPLY_CHARS}`);
   if (!Array.isArray(o.commands)) return bad('"commands" must be an array');
@@ -65,14 +74,14 @@ export function validateVoiceReply(text) {
     const at = `commands[${i}]`;
     if (!isPlain(c)) return bad(`${at} must be an object with "action" and "args"`);
     const extraKeys = Object.keys(c).filter((k) => k !== 'action' && k !== 'args');
-    if (extraKeys.length) return bad(`${at} has unexpected key(s): ${extraKeys.join(', ')}`);
+    if (extraKeys.length) return bad(`${at} has unexpected key(s): ${cut(extraKeys.join(', '))}`);
     if (typeof c.action !== 'string' || !VOICE_ACTIONS.includes(c.action)) {
-      return bad(`${at}.action ${JSON.stringify(c.action)} is not an allowed action; use one of: ${VOICE_ACTIONS.join(', ')}`);
+      return bad(`${at}.action ${cut(JSON.stringify(c.action))} is not an allowed action; use one of: ${VOICE_ACTIONS.join(', ')}`);
     }
     if (c.args !== undefined && !isPlain(c.args)) return bad(`${at}.args must be an object`);
     const args = Object.fromEntries(Object.entries(c.args ?? {}).filter(([, v]) => v !== null));
     const v = validateCmd({ type: 'cmd', payload: { action: c.action, args } });
-    if (!v.ok) return bad(`${at} (${c.action}) failed validation: ${v.error}; check its args ${JSON.stringify(args)}`);
+    if (!v.ok) return bad(`${at} (${c.action}) failed validation: ${v.error}; check its args ${cut(JSON.stringify(args))}`);
     commands.push({ action: v.action, args: v.args });
   }
   return { ok: true, reply: o.reply, commands };
