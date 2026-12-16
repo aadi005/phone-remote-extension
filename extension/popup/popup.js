@@ -171,6 +171,7 @@ $('removeAccess').addEventListener('click', async () => {
   await refreshAccess();
 });
 refreshAccess();
+$('voiceSettings').addEventListener('click', () => { chrome.runtime.openOptionsPage(); });
 
 // The SW can be stopped while the popup is open: reconnect the 'popup' port and ask for the status again.
 let reconnects = 0;

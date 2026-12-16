@@ -1,0 +1,5 @@
+body { width: auto; max-width: 480px; margin: 0 auto; padding: 24px 14px; }
+form { display: grid; gap: 6px; margin-top: 12px; }
+label { font-weight: 550; margin-top: 6px; }
+input { font: inherit; padding: 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
+.keyrow { display: flex; gap: 8px; }
