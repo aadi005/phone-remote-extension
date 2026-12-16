@@ -2,6 +2,7 @@
 // restarted SW can pick up where it left off. Public API: start/end/resume/newQr/status (+ recover, port handlers).
 import * as host from './offscreen-host.js';
 import { route } from './router.js';
+import { handleVoice } from './voice.js';
 import { resolveConfig, isUnpacked } from '../config.js';
 import * as S from './session-state.js';
 import { clampState } from '../shared/protocol.js';
@@ -175,6 +176,9 @@ async function handleOffscreen(port, m) {
       try { port.postMessage({ kind: 'ack', id: m.id, ok: res.ok, error: res.error, info: res.info }); } catch { /* offscreen gone */ }
       return;
     }
+    case 'voice': // handleVoice never throws
+      await handleVoice(port, { id: m.id, text: m.text });
+      return;
     default: // 'heartbeat': receiving it already reset the SW idle timer
   }
 }
