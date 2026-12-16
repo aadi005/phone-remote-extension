@@ -50,3 +50,14 @@ test('reset starts over; non-string chunk ignored', () => {
   assert.equal(r.feed(null), '');
   assert.equal(r.feed('{"reply":"two"}'), 'two');
 });
+
+test('raw emoji at the end of the reply streams fully', () => {
+  assert.equal(all(['{"reply":"hi \u{1F600}","commands":[]}']), 'hi \u{1F600}');
+  assert.equal(run(['{"reply":"a\u{1F600}', '"}']).join('|'), 'a\u{1F600}|');
+});
+test('escaped surrogate pair straddling the cap never emits a lone surrogate', () => {
+  for (const pad of [197, 198, 199]) {
+    const out = all([`{"reply":"${'a'.repeat(pad)}\\ud83d\\ude00zzz","commands":[]}`]);
+    assert.ok(out.length <= 200 && !/[\ud800-\udbff]$/.test(out) && !/^[^\ud800-\udbff]*[\udc00-\udfff]/.test(out), String(pad));
+  }
+});

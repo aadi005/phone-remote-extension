@@ -136,3 +136,9 @@ test('dev overrides apply to unpacked builds only', async () => {
   assert.equal((await session.setDevOverrides({ env: 'prod' })).ok, false);
   assert.equal((await session.status()).signalUrl, 'wss://phone-remote-signal.phone-remote-extension.workers.dev');
 });
+
+test('voice port message reaches handleVoice: no saved key -> no_key result with the same id', async () => {
+  const off = fakePort('offscreen'); session.onPort(off);
+  await off.emit({ kind: 'voice', id: 'v9', text: 'pause' });
+  assert.deepEqual(off.sent.find((m) => m.kind === 'voice-result'), { kind: 'voice-result', ok: false, reply: '', ran: [], error: 'no_key', id: 'v9' });
+});

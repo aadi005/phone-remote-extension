@@ -115,3 +115,11 @@ test('manifest hosts: provider hosts are required, not optional', async () => {
     for (const cs of m.content_scripts) assert.ok(!cs.matches.includes(h), 'no content script on provider host');
   }
 });
+
+test('command error text is forwarded only when it is a protocol error', async () => {
+  for (const [err, want] of [['no_media', { error: 'no_media' }], ['leaked prompt text', {}], [undefined, {}]]) {
+    const port = mkPort();
+    await run(port, { makeProvider: fakeProvider([reply('x', [{ action: 'media.play', args: {} }])]), route: async () => ({ ok: false, error: err }) });
+    assert.deepEqual(last(port).ran, [{ action: 'media.play', ok: false, ...want }]);
+  }
+});
