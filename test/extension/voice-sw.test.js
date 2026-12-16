@@ -250,3 +250,51 @@ test('deltas from a failed attempt are followed by attempt-2 deltas that reset t
   const d = port.msgs.filter((m) => m.kind === 'voice-delta');
   assert.deepEqual(d.map((x) => [x.attempt, x.text]), [[1, 'Half'], [2, 'Whole.']]);
 });
+
+test('invalid output then 503 in one run: no retry, no fallback (cap 3 calls)', async () => {
+  const port = mkPort(); let n = 0;
+  const p = { async *stream() { if (n++ === 0) { yield { type: 'delta', text: 'not json' }; yield { type: 'done' }; } else throw new Error('HTTP 503'); } };
+  const s = scripted({ [PLANTED]: [p], [OTHER]: [good(reply('no'))] });
+  await run(port, { chromeApi: both(), ...s, ...fast });
+  assert.equal(s.calls.length, 1); assert.equal(n, 2); assert.equal(last(port).error, 'provider_error');
+});
+
+test('status words are case-sensitive: a 404 "model unavailable" is final', async () => {
+  const port = mkPort(); const s = scripted({ [PLANTED]: [bad('gemini: HTTP 404 model unavailable')], [OTHER]: [good(reply('no'))] });
+  await run(port, { chromeApi: both(), ...s, ...fast });
+  assert.equal(s.calls.length, 1);
+  const p2 = mkPort(); const s2 = scripted({ [PLANTED]: [bad('gemini: {"status":"RESOURCE_EXHAUSTED"}')], [OTHER]: [good(reply('ok'))] });
+  await run(p2, { chromeApi: both(), ...s2, ...fast });
+  assert.equal(s2.calls.length, 3);
+});
+
+test('openrouter primary falls back to Gemini with its default model and (via Gemini)', async () => {
+  const port = mkPort(); const s = scripted({ [OTHER]: [bad('openrouter: HTTP 429')], [PLANTED]: [good(reply('Done.'))] });
+  await run(port, { chromeApi: both({ provider: 'openrouter', model: 'my-or' }), ...s, ...fast });
+  assert.deepEqual(s.calls, [`${OTHER}|my-or`, `${OTHER}|my-or`, `${PLANTED}|gemini-3.5-flash-lite`]);
+  assert.equal(last(port).reply, '(via Gemini) Done.');
+});
+
+test('fallback also overloaded: provider_error after exactly 3 calls', async () => {
+  const port = mkPort(); const s = scripted({ [PLANTED]: [bad('HTTP 503')], [OTHER]: [bad('openrouter: HTTP 429')] });
+  const { w, chromeApi } = saved();
+  await run(port, { chromeApi, ...s, ...fast });
+  assert.equal(s.calls.length, 3); assert.equal(last(port).error, 'provider_error'); assert.equal(w.at(-1).voiceLastError.error, 'provider_error');
+});
+
+test('timeout during the fallback try reports timeout', async () => {
+  const port = mkPort();
+  const slow = { async *stream({ signal }) { await new Promise((r) => signal.addEventListener('abort', r)); throw new Error('aborted'); } };
+  const s = scripted({ [PLANTED]: [bad('HTTP 503')], [OTHER]: [slow] });
+  await run(port, { chromeApi: both(), ...s, timeoutMs: 60, retryDelayMs: 1 });
+  assert.equal(s.calls.length, 3); assert.equal(last(port).error, 'timeout');
+});
+
+test('once attempt-2 text is posted, the fallback try is not streamed', async () => {
+  const port = mkPort();
+  const part = (t) => ({ async *stream() { yield { type: 'delta', text: t }; throw new Error('HTTP 503'); } });
+  const s = scripted({ [PLANTED]: [part('{"reply":"One'), part('{"reply":"Two')], [OTHER]: [good(reply('Three'))] });
+  await run(port, { chromeApi: both(), ...s, ...fast });
+  assert.deepEqual(port.msgs.filter((m) => m.kind === 'voice-delta').map((x) => [x.attempt, x.text]), [[1, 'One'], [2, 'Two']]);
+  assert.equal(last(port).reply, '(via DeepSeek) Three');
+});

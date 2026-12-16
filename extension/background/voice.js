@@ -10,7 +10,8 @@ import { cleanVoiceSettings } from '../options/settings.js';
 import { redact } from '../llm/http.js';
 
 export const VOICE_TIMEOUT_MS = 30_000; // Gemini was seen taking 125 s under load
-const OVERLOAD_RE = /HTTP (429|503)|high demand|UNAVAILABLE|RESOURCE_EXHAUSTED|overloaded/i; // retry/fallback only for these
+// retry/fallback only for these; the status words are case-sensitive so a 404 "model unavailable" is final
+const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(e);
 const DEFAULT_MODEL = { gemini: GEMINI_DEFAULT_MODEL, openrouter: OPENROUTER_DEFAULT_MODEL };
 const LABEL = { gemini: 'Gemini', openrouter: 'DeepSeek' };
 const KIND_TO_ERROR = { input: 'bad_text', provider: 'provider_error', invalid: 'invalid_output', aborted: 'timeout' };
@@ -32,7 +33,7 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
   busy = true;
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
-  const wait = (ms) => new Promise((r) => { const t = setTimeout(r, ms); ctl.signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
+  const wait = (ms) => new Promise((r) => { const done = () => { clearTimeout(t); ctl.signal.removeEventListener('abort', done); r(); }; const t = setTimeout(done, ms); ctl.signal.addEventListener('abort', done); });
   try {
     const clean = cleanVoiceSettings((await chromeApi.storage.local.get('voice')).voice);
     key = (clean.ok && clean.value[`${clean.value.provider}Key`]) || '';
@@ -44,23 +45,24 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     // The saved model belongs to the chosen provider; the fallback uses its own default.
     const tries = [[name, key, model], [name, key, model], ...(otherKey ? [[otherName, otherKey, '']] : [])];
     const ex = createReplyStream();
-    let posted = false, res, via = '';
+    let posted = false, sealed = false, res, via = '';
     for (let i = 0; i < tries.length; i++) {
       const [n, k, m] = tries[i];
       if (i === 1) { await wait(retryDelayMs); if (ctl.signal.aborted) return fail('timeout', 'aborted while waiting to retry'); }
       if (i === 2) via = n;
-      const before = posted; // a phone already showing text from an earlier try must reset: post as attempt 2
+      const before = posted, mute = sealed; // a phone already showing text from an earlier try must reset: post as attempt 2
       let last = 1;
       ex.reset();
       res = await runVoice({
         text, provider: make(n, k, m), signal: ctl.signal,
         onDelta: (chunk, attempt) => {
           if (attempt !== last) { last = attempt; ex.reset(); }
+          if (mute) return; // attempt-2 text is already on the phone; the final result carries the reply
           const t = ex.feed(chunk);
-          if (t) { posted = true; post({ kind: 'voice-delta', text: t, attempt: before || attempt > 1 ? 2 : 1 }); }
+          if (t) { const a = before || attempt > 1 ? 2 : 1; posted = true; sealed = a === 2; post({ kind: 'voice-delta', text: t, attempt: a }); }
         },
       });
-      if (res.ok || res.errorKind !== 'provider' || !OVERLOAD_RE.test(String(res.error)) || ctl.signal.aborted) break;
+      if (res.ok || res.errorKind !== 'provider' || res.attempts > 1 || !overloaded(String(res.error)) || ctl.signal.aborted) break;
       if (i === 0) primaryErr = String(res.error);
     }
     if (!res.ok) return fail(ctl.signal.aborted ? 'timeout' : (KIND_TO_ERROR[res.errorKind] ?? 'provider_error'), String(res.error ?? res.errorKind));
