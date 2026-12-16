@@ -267,3 +267,93 @@ test('every phase and diag report carries the session room', async () => {
   assert.ok(reports.length >= 6);
   for (const m of reports) assert.equal(m.room, h.room, m.kind);
 });
+
+test('voice: ignored before auth, forwarded once authed, 11th per minute refused with rate_limited', async () => {
+  const h = harness();
+  await h.init();
+  await h.fromSig({ t: 'peer-joined' });
+  await h.answer();
+  h.host().o.onState({ kind: 'dc-open' });
+  h.host().o.onMessage(encode('voice', { text: 'pause' }, 'v0'));
+  assert.equal(h.sent.some((m) => m.kind === 'voice'), false);
+  await h.phoneAuth();
+  h.host().o.onMessage(encode('voice', { text: '  pause ' }, 'v1'));
+  assert.deepEqual(h.sent.filter((m) => m.kind === 'voice'), [{ kind: 'voice', id: 'v1', text: 'pause' }]);
+  for (let i = 2; i <= 10; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `v${i}`));
+  assert.equal(h.sent.filter((m) => m.kind === 'voice').length, 10);
+  h.host().o.onMessage(encode('voice', { text: 'x' }, 'v11'));
+  assert.equal(h.sent.filter((m) => m.kind === 'voice').length, 10);
+  const r = decode(h.host().sent.at(-1));
+  assert.deepEqual([r.msg.type, r.msg.id, r.msg.payload], ['voice-result', 'v11', { ok: false, error: 'rate_limited' }]);
+  const before = h.sent.length;
+  h.host().o.onMessage(JSON.stringify({ v: 1, type: 'voice', id: 'bad', payload: { text: '' } }));
+  assert.equal(h.sent.length, before); // invalid voice: dropped
+});
+
+test('voice-delta / voice-result relay to the phone only when authed; oversize result does not throw', async () => {
+  const h = harness();
+  await h.init();
+  await h.fromSig({ t: 'peer-joined' });
+  await h.answer();
+  h.host().o.onState({ kind: 'dc-open' });
+  const n = h.host().sent.length;
+  h.ctl.onSwMessage({ kind: 'voice-delta', id: 'v1', text: 'a', attempt: 1 });
+  h.ctl.onSwMessage({ kind: 'voice-result', id: 'v1', ok: true });
+  assert.equal(h.host().sent.length, n);
+  await h.phoneAuth();
+  h.ctl.onSwMessage({ kind: 'voice-delta', id: 'v1', text: 'hel', attempt: 1 });
+  let m = decode(h.host().sent.at(-1)).msg;
+  assert.deepEqual([m.type, m.id, m.payload], ['voice-delta', 'v1', { text: 'hel', attempt: 1 }]);
+  h.ctl.onSwMessage({ kind: 'voice-result', id: 'v1', ok: true, reply: 'done', ran: [{ action: 'media.pause', ok: true }] });
+  m = decode(h.host().sent.at(-1)).msg;
+  assert.deepEqual(m.payload, { ok: true, reply: 'done', ran: [{ action: 'media.pause', ok: true }] });
+  assert.doesNotThrow(() => h.ctl.onSwMessage({ kind: 'voice-result', id: 'v2', ok: false, error: 'timeout', reply: 'é'.repeat(5000) }));
+  m = decode(h.host().sent.at(-1)).msg;
+  assert.deepEqual([m.id, m.payload], ['v2', { ok: false, error: 'provider_error' }]);
+  h.ctl.onSwMessage({ kind: 'voice-result', id: 'v4', ok: true, error: null, reply: null });
+  m = decode(h.host().sent.at(-1)).msg;
+  assert.deepEqual([m.id, m.payload], ['v4', { ok: true }]);
+  h.ctl.onSwMessage({ kind: 'voice-result', id: 'v5', ok: false, error: 'nope' });
+  assert.deepEqual(decode(h.host().sent.at(-1)).msg.payload, { ok: false, error: 'provider_error' });
+  assert.doesNotThrow(() => h.ctl.onSwMessage({ kind: 'voice-delta', id: 'v3', text: 'é'.repeat(5000), attempt: 1 }));
+});
+
+test('voice quota survives reconnects; phone-sent deltas/results are not forwarded; general limiter exhausted does not use voice quota', async () => {
+  const h = harness();
+  await toConnected(h);
+  const voices = () => h.sent.filter((m) => m.kind === 'voice').length;
+  h.host().o.onMessage(encode('voice-delta', { text: 'x', attempt: 1 }, 'd1'));
+  h.host().o.onMessage(encode('voice-result', { ok: true }, 'd2'));
+  assert.equal(h.sent.some((m) => m.kind === 'voice-delta' || m.kind === 'voice-result'), false);
+  for (let i = 0; i < 5; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `a${i}`));
+  h.host().o.onState({ kind: 'dc-close' }); // reconnect: new auth, same session
+  await settle();
+  await h.fromSig({ t: 'peer-joined' });
+  await h.answer();
+  h.host().o.onState({ kind: 'dc-open' });
+  await settle();
+  await h.phoneAuth();
+  for (let i = 0; i < 5; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `b${i}`));
+  assert.equal(voices(), 10);
+  h.host().o.onMessage(encode('voice', { text: 'x' }, 'b5'));
+  assert.equal(voices(), 10); // 11th refused although auth restarted
+  assert.equal(decode(h.host().sent.at(-1)).msg.payload.error, 'rate_limited');
+});
+
+test('general limiter exhausted: voice is refused without using voice quota', async () => {
+  const h = harness();
+  await toConnected(h);
+  for (let i = 0; i < 120; i++) h.host().o.onMessage(encode('ping', {}));
+  for (let i = 0; i < 12; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `g${i}`));
+  assert.equal(h.sent.filter((m) => m.kind === 'voice').length, 0);
+  assert.equal(decode(h.host().sent.at(-1)).msg.payload.error, 'rate_limited');
+  h.host().o.onState({ kind: 'dc-close' });
+  await settle();
+  await h.fromSig({ t: 'peer-joined' });
+  await h.answer();
+  h.host().o.onState({ kind: 'dc-open' });
+  await settle();
+  await h.phoneAuth(); // new general limiter, same voice limiter
+  for (let i = 0; i < 10; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `h${i}`));
+  assert.equal(h.sent.filter((m) => m.kind === 'voice').length, 10);
+});
