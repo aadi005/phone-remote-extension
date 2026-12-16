@@ -40,3 +40,40 @@ test('empty stream yields nothing; blank events skipped', async () => {
   assert.deepEqual(await collect([]), []);
   assert.deepEqual(await collect(['\n\n: c\n\n']), []);
 });
+
+const spyStream = (chunks) => {
+  const spy = { cancelled: false };
+  const enc = new TextEncoder();
+  let i = 0;
+  spy.stream = new ReadableStream({
+    pull(c) {
+      if (i < chunks.length) c.enqueue(enc.encode(chunks[i++]));
+      // never closes: a still-open source is what cancel must release
+    },
+    cancel() {
+      spy.cancelled = true;
+    },
+  });
+  return spy;
+};
+
+test('early consumer break cancels the source stream', async () => {
+  const spy = spyStream(['data: a\n\n', 'data: b\n\n']);
+  for await (const d of parseSSE(spy.stream)) {
+    assert.equal(d, 'a');
+    break;
+  }
+  assert.equal(spy.cancelled, true);
+});
+
+test('a throw mid-stream cancels the source; oversize line throws', async () => {
+  const spy = spyStream(['data: a\n\n', 'x'.repeat(1024 * 1024 + 1)]);
+  await assert.rejects(collectFrom(spy.stream), /exceeds 1 MiB/);
+  assert.equal(spy.cancelled, true);
+});
+
+async function collectFrom(stream) {
+  const out = [];
+  for await (const d of parseSSE(stream)) out.push(d);
+  return out;
+}
