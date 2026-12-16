@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createSession } from '../../phone/session.js';
 import { resolveConfig } from '../../phone/config.js';
 import { encode, MAX_VOICE_CHARS, VOICE_ERRORS } from '../../phone/shared/protocol.js';
-import { speechSupport, createVoiceState, createReply, errorText, ERROR_CODES } from '../../phone/voice-logic.js';
+import { speechSupport, createVoiceState, createReply, errorText } from '../../phone/voice-logic.js';
 import { newSession, signSdp } from '../../shared/pairing.js';
 import { settle } from '../helpers/settle-helper.js';
 
@@ -31,7 +31,7 @@ async function make() {
     createSignaling: (o) => { h.sigs.push({ o }); setImmediate(() => o.onStatus('open')); return { send: () => true, close() {} }; },
     createPeer: (o) => {
       h.peer = o;
-      return { async answer() { return 'v=0\r\n'; }, send: (m) => { h.sent.push(JSON.parse(m)); return h.sendOk; }, close() {}, async diag() { return null; } };
+      return { async answer() { return 'v=0\r\n'; }, send: (m) => { if (h.sendThrows) throw new Error('boom'); h.sent.push(JSON.parse(m)); return h.sendOk; }, close() {}, async diag() { return null; } };
     },
   });
   h.recv = (type, payload, id) => h.peer.onMessage(encode(type, payload, id));
@@ -177,7 +177,27 @@ test('errorText: every VOICE_ERRORS code and the local ones have their own short
     assert.ok(!seen.has(t), `distinct text for ${c}`);
     seen.add(t);
   }
-  assert.deepEqual([...ERROR_CODES], [...VOICE_ERRORS, 'disconnected']);
   assert.match(errorText('nope'), /wrong/);
   assert.match(errorText(undefined), /wrong/);
+});
+
+test('a throwing peer.send resolves "disconnected" and frees the slot', async () => {
+  const h = await ready();
+  h.sendThrows = true;
+  assert.deepEqual(await h.session.sendVoice('x'), { ok: false, error: 'disconnected' });
+  h.sendThrows = false;
+  const p = h.session.sendVoice('y');
+  h.recv('voice-result', { ok: true }, voiceId(h));
+  assert.equal((await p).ok, true);
+});
+
+test('a cmd ack carrying the voice id is ignored; the request stays pending', async () => {
+  const h = await ready();
+  let done = false;
+  const p = h.session.sendVoice('x').then((r) => { done = true; return r; });
+  h.recv('ack', { ok: true }, voiceId(h));
+  await settle();
+  assert.equal(done, false);
+  h.recv('voice-result', { ok: true, reply: 'r' }, voiceId(h));
+  assert.deepEqual(await p, { ok: true, reply: 'r' });
 });

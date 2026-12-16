@@ -1,6 +1,4 @@
 // Voice tab logic (docs/VOICE.md). Pure: no DOM, no globals. The UI (V4b) drives these.
-import { VOICE_ERRORS } from './shared/protocol.js';
-
 // Speech recognition constructor or null. Pass `window` (or any object) in; never reads a global.
 export function speechSupport(win) {
   return win?.SpeechRecognition || win?.webkitSpeechRecognition || null;
@@ -61,4 +59,3 @@ const ERROR_TEXT = Object.freeze({
 export function errorText(code) {
   return Object.hasOwn(ERROR_TEXT, code) ? ERROR_TEXT[code] : 'Something went wrong. Try again.';
 }
-export const ERROR_CODES = Object.freeze([...VOICE_ERRORS, 'disconnected']);

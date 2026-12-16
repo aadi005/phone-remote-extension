@@ -293,7 +293,9 @@ export function createSession(deps) {
         const timer = setTimer(() => end({ ok: false, error: 'timeout' }), T.voiceTimeoutMs);
         pending.set(id, { resolve, timer, voice: true, onDelta });
         voiceId = id;
-        if (!peer.send(msg)) end({ ok: false, error: 'disconnected' });
+        let sent = false;
+        try { sent = peer.send(msg); } catch { /* a throwing transport counts as a failed send */ }
+        if (!sent) end({ ok: false, error: 'disconnected' });
       });
     },
     // T17: ask the laptop to remember this pairing. -> {ok:true,label?} once it confirmed, else {ok:false,error}. Never rejects.
