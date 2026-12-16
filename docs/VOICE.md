@@ -74,6 +74,14 @@ ambiguous, and nonsense that should give no commands). Per model it records:
 
 It writes the table to `docs/RESULTS.md`.
 
+### Overload retry and fallback
+
+If the provider fails with an overload or quota error (HTTP 429/503, "high demand", UNAVAILABLE,
+RESOURCE_EXHAUSTED, overloaded), the extension waits 1.5 s and retries once. If that fails the same way and a key
+for the other provider is saved, it runs once with that provider's default model and prefixes the reply with
+"(via DeepSeek) " or "(via Gemini) ". All tries share the 30 s timeout. Timeouts, auth errors (401/403) and invalid
+output are never retried this way. A fallback answer is noted in the options page's last-error line.
+
 ### Running the benchmark
 
 1. `cp .env.example .env` and fill `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` (`.env` is gitignored; keys are never printed).
