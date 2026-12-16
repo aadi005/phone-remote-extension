@@ -28,8 +28,9 @@ results table (success, valid-JSON rate, latency, cost) in [RESULTS.md](RESULTS.
 ```
 
 - `reply` first (string, at most 200 chars), so the phone can show readable text while the rest streams.
-- `commands`: 0 to 5 items. `action` is an enum of `ACTIONS` minus `tab.activate`, `tab.list`, `scroll.by`,
-  `scroll.fling` (the model cannot know tab ids or gesture details). `args` is an object with optional
+- `commands`: 0 to 5 items. `action` is an enum of `ACTIONS` minus `tab.list`, `scroll.by`, `scroll.fling`
+  (gesture details). `tab.activate` is valid only with an id from the tab list sent with that request (titles and
+  site names of the current window, no URLs); any other id fails validation and is retried. `args` is an object with optional
   `seconds`, `value`, `delta`, `dir`, `rate`, `to`, `text`, `key`, `count`, `factor`.
 - An empty `commands` list with a `reply` means "not understood"; that is a valid answer.
 - Providers enforce the schema where they can (Gemini `responseJsonSchema`, OpenRouter `response_format`
@@ -74,6 +75,17 @@ ambiguous, and nonsense that should give no commands). Per model it records:
 
 It writes the table to `docs/RESULTS.md`.
 
+### Overload retry and fallback
+
+If the provider fails with an overload or quota error (HTTP 429/503, "high demand", UNAVAILABLE,
+RESOURCE_EXHAUSTED, overloaded), the extension waits 1.5 s and retries once. If that fails the same way and a key
+for the other provider is saved, it runs once with that provider's default model and prefixes the reply with
+"(via DeepSeek) " or "(via Gemini) ". At most 3 provider calls per request (a run that already used its
+invalid-output retry is not repeated), all within the 30 s timeout. A fallback may follow a partly streamed attempt
+that was already billed. Timeouts, auth errors (401/403), a 404 and invalid output are never retried this way. Once
+retry text has reached the phone, later tries are not streamed; the final result carries the reply. A fallback
+answer is noted in the options page's last-error line.
+
 ### Running the benchmark
 
 1. `cp .env.example .env` and fill `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` (`.env` is gitignored; keys are never printed).
@@ -86,6 +98,29 @@ It writes the table to `docs/RESULTS.md`.
    malformed id is an error. The ids used are listed in the results header. Add a `PRICES` entry for a new model.
 4. Calls run one at a time. On HTTP 429 or 503 the task is re-run after 5 s, then 15 s (up to 2 extra tries);
    only the final attempt counts. Raw runs go to `test/voice/last-run.json` (never contains keys).
+
+## Mic on iPhone
+
+The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is WebKit too). Owner report
+(2026-12-16): sometimes "Listening…" shows but no words ever appear. Findings:
+
+- The page plays no audio and holds no audio session: the wake lock is `navigator.wakeLock` only (no silent
+  video or `AudioContext`), `haptic()` is `navigator.vibrate` (absent on iOS), and WebRTC is data channel only.
+- Known WebKit behaviour: a recognizer can go deaf with no result, no error and no `end` event, typically when
+  started right after another one, or after other audio changed the audio session (WebKit bug 317741, fixed
+  in WebKit in 2026; web-speech-api issue 96). On iOS 18 results may never be final and the last interim can be
+  empty.
+- The phone therefore runs one recognizer at a time: a new tap waits until the previous one has ended plus 1 s
+  ("Mic is still closing…"; 3 s if its `end` never comes), it never calls `abort()` on a recognizer that already
+  ended or errored, the English retry (unsupported phone language) starts only after the first one's `end`, it
+  keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
+  `end`.
+
+If the mic still fails:
+1. Wait a second and tap again, or tap the text box and use the keyboard's dictation key (the keyboard mic).
+2. Settings → Apps → Safari → Microphone → Allow, so Safari does not ask again on every page load.
+3. Settings → General → Keyboard → Enable Dictation must be on (otherwise the error says so).
+4. Brave on iOS is a separate app on WebKit: if it never works there, use Safari (WebKit bug 239816).
 
 ## Tasks (one PR each, base `development`, soft 300 lines)
 

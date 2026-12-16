@@ -133,9 +133,9 @@ test('retryMessages appends bad output and error without mutating', () => {
 
 test('every prompt example validates and uses the all-args null shape', () => {
   for (const e of EXAMPLES) {
-    const v = validateVoiceReply(e.output);
+    const v = validateVoiceReply(e.output, [407]);
     assert.equal(v.ok, true, e.input);
-    for (const c of JSON.parse(e.output).commands) assert.equal(Object.keys(c.args).length, 10);
+    for (const c of JSON.parse(e.output).commands) assert.equal(Object.keys(c.args).length, 11);
   }
   assert.match(SYSTEM_PROMPT, /null/);
 });
@@ -178,4 +178,49 @@ test('aborted signal skips the retry', async () => {
 test('throwing onDelta returns an error result', async () => {
   const r = await runVoice({ text: 'pause', provider: fake([[GOOD]]), onDelta: () => { throw new Error('boom'); } });
   assert.deepEqual([r.ok, r.error, r.errorKind], [false, 'boom', 'provider']);
+});
+
+const TABS = [{ id: 11, title: 'Home - YouTube', site: 'www.youtube.com' }, { id: 12, title: 'Inbox', site: 'mail.google.com' }];
+const ACT = (id) => `{"reply":"Switching.","commands":[{"action":"tab.activate","args":{"id":${id}}}]}`;
+
+test('tabs are listed in the user message; none means the plain text', async () => {
+  const p = fake([[GOOD], [GOOD]]);
+  await runVoice({ text: 'open youtube', provider: p, tabs: TABS });
+  assert.equal(p.calls[0].messages[0].content, 'open youtube\n\nOpen tabs:\n[11] "Home - YouTube" · www.youtube.com\n[12] "Inbox" · mail.google.com');
+  await runVoice({ text: 'pause', provider: p });
+  assert.equal(p.calls[1].messages[0].content, 'pause');
+});
+
+test('tab.activate with a listed id passes; unlisted id is retried with the error, then fixed', async () => {
+  const p = fake([[ACT(99)], [ACT(12)]]);
+  const r = await runVoice({ text: 'email', provider: p, tabs: TABS });
+  assert.equal(r.ok, true);
+  assert.equal(r.attempts, 2);
+  assert.deepEqual(r.commands, [{ action: 'tab.activate', args: { id: 12 } }]);
+  assert.match(p.calls[1].messages.at(-1).content, /id 99 is not in the open tabs list/);
+});
+
+test('tab.activate without tabs is invalid after the retry', async () => {
+  const r = await runVoice({ text: 'email', provider: fake([[ACT(12)], [ACT(12)]]) });
+  assert.equal(r.ok, false);
+  assert.equal(r.errorKind, 'invalid');
+});
+
+test('prompt documents tab.activate and the no-match rule', () => {
+  assert.match(SYSTEM_PROMPT, /tab\.activate: id/);
+  assert.match(SYSTEM_PROMPT, /no tab matches/);
+});
+
+test('real Gemini client: request carries hostname-only tabs and an id arg in the schema', async () => {
+  const { createGemini } = await import('../../extension/llm/gemini.js');
+  let body;
+  const fetchImpl = async (url, init) => {
+    body = init.body;
+    return new Response(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: GOOD }] }, finishReason: 'STOP' }] })}\n\n`, { status: 200 });
+  };
+  const r = await runVoice({ text: 'open mail', tabs: TABS, provider: createGemini({ apiKey: 'fakefakefakefake1', model: 'm', fetchImpl }) });
+  assert.equal(r.ok, true);
+  assert.ok(body.includes('Open tabs:') && body.includes('mail.google.com'));
+  assert.ok(!body.includes('https://') && !body.includes('/mail/u/'));
+  assert.ok(JSON.parse(body).generationConfig.responseJsonSchema.properties.commands.items.properties.args.properties.id);
 });
