@@ -24,8 +24,8 @@ test('parseArgs: defaults and flags', () => {
 });
 
 test('parseArgs: bad flags error', () => {
-  for (const a of [['--nope'], ['--models', 'gpt'], ['--models'], ['--limit', '0'], ['--limit', 'x'], ['--delay-ms', '-1'], ['--timeout-ms', '1.5'], ['--out']]) {
-    assert.throws(() => parseArgs(a), /unknown|needs/, a.join(' '));
+  for (const a of [['--nope'], ['--models', 'gpt'], ['--models'], ['--limit', '0'], ['--limit', 'x'], ['--delay-ms', '-1'], ['--timeout-ms', '1.5'], ['--out'], ['--dry-run', '--out', 'docs/RESULTS.md']]) {
+    assert.throws(() => parseArgs(a), /unknown|needs|must not/, a.join(' '));
   }
 });
 
@@ -70,6 +70,22 @@ test('--dry-run end to end: 100% success in the output file', async () => {
   const md = readFileSync(out, 'utf8');
   assert.equal(runs.length, 50);
   assert.equal(lines.length, 50);
-  assert.match(md, /Per-call timeout: 60000 ms/);
+  assert.match(md, /Per-call timeout: 60000 ms  /);
+  assert.match(md, /0 tasks needed provider retries/);
   assert.equal((md.match(/\| 100\.0 \| 100\.0 \| 100\.0 \| 0 \|/g) ?? []).length, 2);
+});
+
+test('--dry-run defaults to stdout, never docs/RESULTS.md', () => {
+  assert.equal(parseArgs(['--dry-run']).out, '/dev/stdout');
+});
+
+test('a key inside a provider error never reaches the output files; last-run.json is written per run', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vb-'));
+  const out = join(dir, 'r.md');
+  const lastRunPath = join(dir, 'last.json');
+  const key = 'AIzaFAKEKEY1234567890';
+  const providers = { gemini: { async *stream() { throw new Error(`gemini: HTTP 500 key=${key}`); } } };
+  await main(['--models', 'gemini', '--limit', '2', '--delay-ms', '0', '--out', out], { log() {}, wait: noWait(), providers, lastRunPath });
+  for (const f of [out, lastRunPath]) assert.ok(!readFileSync(f, 'utf8').includes(key), f);
+  assert.equal(JSON.parse(readFileSync(lastRunPath, 'utf8')).runs.length, 2);
 });

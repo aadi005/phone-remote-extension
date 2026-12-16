@@ -15,7 +15,7 @@ const MODELS = {
   openrouter: { id: OPENROUTER_DEFAULT_MODEL, key: 'OPENROUTER_API_KEY', make: createOpenRouter },
 };
 export const RETRY_WAITS_MS = [5000, 15000];
-const RETRYABLE = /\b(429|503)\b/;
+const RETRYABLE = /HTTP (429|503)\b/;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const intFlag = (name, v, min) => {
@@ -25,7 +25,7 @@ const intFlag = (name, v, min) => {
 };
 
 export function parseArgs(argv) {
-  const o = { models: Object.keys(MODELS), limit: Infinity, delayMs: 4000, timeoutMs: 60000, out: 'docs/RESULTS.md', dryRun: false };
+  const o = { models: Object.keys(MODELS), limit: Infinity, delayMs: 4000, timeoutMs: 60000, out: null, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') o.dryRun = true;
@@ -41,6 +41,8 @@ export function parseArgs(argv) {
       if (!o.out) throw new Error('--out needs a path');
     } else throw new Error(`unknown flag ${a}`);
   }
+  if (o.dryRun && /(^|\/)docs\/RESULTS\.md$/.test(o.out ?? '')) throw new Error('--dry-run must not write docs/RESULTS.md');
+  o.out ??= o.dryRun ? '/dev/stdout' : 'docs/RESULTS.md';
   return o;
 }
 
@@ -86,36 +88,37 @@ const gitSha = () => {
   }
 };
 
-export async function main(argv, { log = console.log, wait = sleep } = {}) {
+export async function main(argv, { log = console.log, wait = sleep, providers: injected, lastRunPath = `${ROOT}test/voice/last-run.json` } = {}) {
   const o = parseArgs(argv);
-  if (!o.dryRun) {
+  if (!o.dryRun && !injected) {
     try {
       process.loadEnvFile(`${ROOT}.env`);
     } catch (e) {
       if (e.code !== 'ENOENT') throw e;
     }
   }
-  const providers = o.dryRun ? null : Object.fromEntries(o.models.map((m) => [m, makeProvider(m)]));
+  const providers = injected ?? (o.dryRun ? null : Object.fromEntries(o.models.map((m) => [m, makeProvider(m)])));
   const tasks = JSON.parse(readFileSync(new URL('../test/voice/tasks.json', import.meta.url), 'utf8')).slice(0, o.limit);
   const runs = [];
+  const meta = { date: new Date().toISOString().slice(0, 10), sha: gitSha() };
   for (const name of o.models) {
     for (const task of tasks) {
       if (runs.length && !o.dryRun) await wait(o.delayMs);
       const provider = providers ? providers[name] : fakeProvider({ ...task, expect: task.expect.map(normalize) });
       const result = await runTask({ provider, text: task.text, timeoutMs: o.timeoutMs, wait: o.dryRun ? async () => {} : wait });
       runs.push({ model: MODELS[name].id, taskId: task.id, result });
+      if (!o.dryRun) writeFileSync(lastRunPath, `${JSON.stringify({ ...meta, runs }, null, 2)}\n`); // keep finished runs if we crash
       log(`${MODELS[name].id} ${task.id} ${result.ok ? 'ok' : `fail (${result.errorKind})`} ${Math.round(result.timings.totalMs)} ms${result.providerRetries ? ` after ${result.providerRetries} retries` : ''}`);
     }
   }
   const header = [
     '# Voice benchmark results', '',
     `Models: ${o.models.map((m) => MODELS[m].id).join(', ')}${o.dryRun ? ' (dry run, fake provider)' : ''}  `,
-    `Per-call timeout: ${o.timeoutMs} ms; delay between calls: ${o.delayMs} ms  `,
+    `Per-call timeout: ${o.timeoutMs} ms${o.dryRun ? '' : `; delay between calls: ${o.delayMs} ms`}  `,
+    `${runs.filter((x) => x.result.providerRetries).length} tasks needed provider retries  `,
     `Provider retries: on HTTP 429 or 503 the task is re-run after ${RETRY_WAITS_MS.map((x) => x / 1000).join(' s, then ')} s (up to ${RETRY_WAITS_MS.length} extra tries); only the final attempt counts.`, '',
   ].join('\n');
-  const meta = { date: new Date().toISOString().slice(0, 10), sha: gitSha() };
   writeFileSync(o.out, `${header}\n${renderResults(runs, tasks, meta)}`);
-  if (!o.dryRun) writeFileSync(`${ROOT}test/voice/last-run.json`, `${JSON.stringify({ ...meta, runs }, null, 2)}\n`);
   return { runs, out: o.out };
 }
 
