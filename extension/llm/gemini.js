@@ -2,11 +2,11 @@
 import { checkArgs, parseChunk, postSSE, redact } from './http.js';
 
 // Current free-tier Flash model, https://ai.google.dev/gemini-api/docs/pricing
-export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
+export const GEMINI_DEFAULT_MODEL = 'gemini-3.5-flash-lite'; // owner, 2026-12-16: 3.8-flash was overloaded and its free quota exhausted
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
 // Thinking levels, https://aistudio.google.com/docs/thinking (was ai.google.dev/gemini-api/docs/thinking):
-// lowest for gemini-3.8-flash is `low` (`minimal` is not supported there).
+// `low` works on every Flash model used here (gemini-3.8-flash does not support `minimal`).
 // Sent as generationConfig.thinkingConfig.thinkingLevel; lowercase verified with a live call on 2026-12-16.
 const THINKING_LEVELS = ['low', 'medium', 'high'];
 export const GEMINI_DEFAULT_THINKING = 'low';
