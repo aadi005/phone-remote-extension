@@ -71,6 +71,16 @@ ambiguous, and nonsense that should give no commands). Per model it records:
 
 It writes the table to `docs/RESULTS.md`.
 
+### Running the benchmark
+
+1. `cp .env.example .env` and fill `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` (`.env` is gitignored; keys are never printed).
+2. `npm run bench:voice -- [flags]`. Flags: `--models gemini,openrouter` (default both), `--limit N`,
+   `--delay-ms` (default 4000, pause between calls for free-tier rate limits), `--timeout-ms` (default 60000
+   per call, counted as a timeout), `--out` (default `docs/RESULTS.md`), `--dry-run` (fake provider that answers
+   with each task's expected commands: no network, no keys; expect 100%).
+3. Calls run one at a time. On HTTP 429 or 503 the task is re-run after 5 s, then 15 s (up to 2 extra tries);
+   only the final attempt counts. Raw runs go to `test/voice/last-run.json` (never contains keys).
+
 ## Tasks (one PR each, base `development`, soft 300 lines)
 
 | Task | Branch | Content | Depends on |
