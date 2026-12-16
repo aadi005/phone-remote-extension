@@ -1,16 +1,8 @@
 // Phone Voice tab (docs/VOICE.md): mic (when supported) or text box -> sendVoice -> live reply and what ran.
 import { registerTab, sendVoice, haptic, onConnection } from './app.js';
-import { speechSupport, createVoiceState, createReply, resultModel } from './voice-logic.js';
+import { speechSupport, createVoiceState, createReply, resultModel, micErrorText, shouldRetryLang } from './voice-logic.js';
 
-const BLOCKED = 'Microphone is blocked. Allow it in the browser settings, or type instead.';
-const NOTHING = 'Heard nothing — try again.';
-const MIC_ERRORS = {
-  'not-allowed': BLOCKED,
-  'service-not-allowed': BLOCKED,
-  'no-speech': NOTHING,
-  'audio-capture': 'No microphone found.',
-  network: 'Speech recognition needs a connection.',
-};
+const NOTHING = micErrorText('no-speech');
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -85,10 +77,13 @@ registerTab({
     function listen() {
       if (!vs.go('listening')) return;
       err.textContent = ''; status.textContent = 'Listening…';
+      begin(navigator.language || 'en-US');
+    }
+    function begin(lang) {
       let finalText = '';
       let lastInterim = '';
       rec = new Rec();
-      rec.lang = navigator.language || 'en-US';
+      rec.lang = lang;
       rec.interimResults = true;
       rec.continuous = false;
       rec.onresult = (ev) => {
@@ -101,9 +96,10 @@ registerTab({
         input.value = (finalText + interim).slice(0, 500);
       };
       rec.onerror = (ev) => {
+        if (shouldRetryLang(ev.error, rec.lang)) { stopListening(); begin('en-US'); return; }
         stopListening('error');
         status.textContent = '';
-        err.textContent = MIC_ERRORS[ev.error] || 'Could not hear you. Try again or type.';
+        err.textContent = micErrorText(ev.error);
         sync();
       };
       rec.onend = () => {

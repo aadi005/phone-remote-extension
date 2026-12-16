@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createSession } from '../../phone/session.js';
 import { resolveConfig } from '../../phone/config.js';
 import { encode, MAX_VOICE_CHARS, VOICE_ERRORS } from '../../phone/shared/protocol.js';
-import { speechSupport, createVoiceState, createReply, errorText } from '../../phone/voice-logic.js';
+import { speechSupport, createVoiceState, createReply, errorText, micErrorText, shouldRetryLang } from '../../phone/voice-logic.js';
 import { newSession, signSdp } from '../../shared/pairing.js';
 import { settle } from '../helpers/settle-helper.js';
 
@@ -200,4 +200,29 @@ test('a cmd ack carrying the voice id is ignored; the request stays pending', as
   assert.equal(done, false);
   h.recv('voice-result', { ok: true, reply: 'r' }, voiceId(h));
   assert.deepEqual(await p, { ok: true, reply: 'r' });
+});
+
+test('micErrorText: each mapped code has its own text; unknown codes are shown sanitized', () => {
+  const codes = ['not-allowed', 'service-not-allowed', 'no-speech', 'audio-capture', 'network', 'aborted', 'language-not-supported', 'start'];
+  const texts = codes.map(micErrorText);
+  assert.equal(new Set(texts).size, codes.length);
+  for (const t of texts) assert.doesNotMatch(t, /Could not hear you/);
+  assert.match(micErrorText('service-not-allowed'), /Dictation/);
+  assert.match(micErrorText('not-allowed'), /blocked/);
+  assert.equal(micErrorText('weird-code'), 'Could not hear you (weird-code). Try again or type.');
+  assert.equal(micErrorText('Bad<script>_1'), 'Could not hear you (badscript). Try again or type.');
+  assert.equal(micErrorText('a'.repeat(100)), `Could not hear you (${'a'.repeat(40)}). Try again or type.`);
+  for (const bad of [undefined, null, 5, {}, '', '123', '__proto__', 'constructor']) {
+    const t = micErrorText(bad);
+    assert.match(t, /^Could not hear you/);
+    assert.doesNotMatch(t, /[<>_\d]/);
+  }
+});
+
+test('shouldRetryLang: only language-not-supported, only when not already en-US', () => {
+  assert.equal(shouldRetryLang('language-not-supported', 'fr-FR'), true);
+  assert.equal(shouldRetryLang('language-not-supported', undefined), true);
+  assert.equal(shouldRetryLang('language-not-supported', 'en-US'), false);
+  assert.equal(shouldRetryLang('network', 'fr-FR'), false);
+  assert.equal(shouldRetryLang(undefined, 'fr-FR'), false);
 });

@@ -105,3 +105,27 @@ export function resultModel(res) {
   const ran = Array.isArray(res?.ran) ? res.ran : [];
   return { rows: ran.map((r) => ({ label: actionLabel(r?.action), ok: r?.ok === true })), error: resultError(res) };
 }
+
+const BLOCKED = 'Microphone is blocked. Allow it in the browser settings, or type instead.';
+const MIC_TEXT = Object.freeze({
+  'not-allowed': BLOCKED,
+  'service-not-allowed': 'Speech is off. Turn on Dictation (Settings → General → Keyboard) or type instead.',
+  'no-speech': 'Heard nothing — try again.',
+  'audio-capture': 'No microphone found.',
+  network: 'Speech recognition needs a connection.',
+  aborted: 'Listening stopped. Tap the mic again or type.',
+  'language-not-supported': "Speech isn't available for your phone's language; trying English…",
+  start: 'The browser would not start listening. Type instead.',
+});
+
+// SpeechRecognition error code (or our own 'start') -> line to show. Total: unknown codes are shown, sanitized.
+export function micErrorText(code) {
+  if (typeof code === 'string' && Object.hasOwn(MIC_TEXT, code)) return MIC_TEXT[code];
+  const safe = String(code ?? '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 40);
+  return safe ? `Could not hear you (${safe}). Try again or type.` : 'Could not hear you. Try again or type.';
+}
+
+// Retry once with English when the phone's language is unsupported (never twice: lang is then en-US).
+export function shouldRetryLang(code, lang) {
+  return code === 'language-not-supported' && lang !== 'en-US';
+}
