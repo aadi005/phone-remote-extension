@@ -14,6 +14,7 @@ results table (success, valid-JSON rate, latency, cost) in [RESULTS.md](RESULTS.
 | Models | Gemini Flash (Google AI Studio API, free tier) and DeepSeek V4.1 Flash via OpenRouter (`deepseek/deepseek-v4.1-flash-1017`, paid, about $0.045 / $0.25 per 1M tokens in/out). No local model. |
 | Where the LLM call runs | Service worker: it owns `chrome.storage` and the command router. The offscreen document only relays. |
 | API keys | Entered by the user on an extension options page, kept in `chrome.storage.local`. Never in the repo, never sent to the phone, never logged. |
+| Benchmark model | Gemini is benchmarked with `gemini-3.5-flash-lite` (free tier, paid $0.30 / $2.50 per 1M tokens in/out), not `gemini-3.8-flash`: that one is overloaded (503, 60 s timeouts) and its free quota is exhausted (429); flash-lite answers in about 1.4 s (owner, 2026-12-16). Thinking stays `low` (flash-lite accepts minimal, low, medium, high). |
 | Gemini thinking | Set to the lowest level the default model allows (`low`) for latency; voice commands are short (owner, 2026-12-16). |
 | Speech to text | On the phone: Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`). A text box is the fallback and is what the benchmark uses. |
 | Privacy | Only the command text goes to the chosen provider. Gemini's free tier may use prompts to improve Google's products; the README says so. |
@@ -80,7 +81,10 @@ It writes the table to `docs/RESULTS.md`.
    `--delay-ms` (default 4000, pause between calls for free-tier rate limits), `--timeout-ms` (default 60000
    per call, counted as a timeout), `--out` (default `docs/RESULTS.md`), `--dry-run` (fake provider that answers
    with each task's expected commands: no network, no keys; expect 100%).
-3. Calls run one at a time. On HTTP 429 or 503 the task is re-run after 5 s, then 15 s (up to 2 extra tries);
+3. Model override: env `GEMINI_MODEL` and/or `OPENROUTER_MODEL`, e.g.
+   `GEMINI_MODEL=gemini-3.5-flash-lite npm run bench:voice`. Unset means the defaults in `extension/llm/`; a blank or
+   malformed id is an error. The ids used are listed in the results header. Add a `PRICES` entry for a new model.
+4. Calls run one at a time. On HTTP 429 or 503 the task is re-run after 5 s, then 15 s (up to 2 extra tries);
    only the final attempt counts. Raw runs go to `test/voice/last-run.json` (never contains keys).
 
 ## Tasks (one PR each, base `development`, soft 300 lines)

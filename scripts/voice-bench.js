@@ -24,8 +24,21 @@ const intFlag = (name, v, min) => {
   return n;
 };
 
-export function parseArgs(argv) {
-  const o = { models: Object.keys(MODELS), limit: Infinity, delayMs: 4000, timeoutMs: 60000, out: null, dryRun: false };
+// Model ids: GEMINI_MODEL / OPENROUTER_MODEL override the defaults; a set-but-blank or odd value is an error.
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:\/-]*$/;
+const MODEL_ENV = { gemini: 'GEMINI_MODEL', openrouter: 'OPENROUTER_MODEL' };
+function modelIds(env) {
+  const ids = {};
+  for (const [name, m] of Object.entries(MODELS)) {
+    const v = env[MODEL_ENV[name]];
+    if (v !== undefined && !MODEL_ID.test(v.trim())) throw new Error(`${MODEL_ENV[name]} must be a model id like ${m.id}`);
+    ids[name] = v === undefined ? m.id : v.trim();
+  }
+  return ids;
+}
+
+export function parseArgs(argv, env = process.env) {
+  const o = { ids: modelIds(env), models: Object.keys(MODELS), limit: Infinity, delayMs: 4000, timeoutMs: 60000, out: null, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') o.dryRun = true;
@@ -47,11 +60,11 @@ export function parseArgs(argv) {
 }
 
 // Throws a clear error when the key is missing; the message names the variable, never a value.
-export function makeProvider(name, env = process.env) {
+export function makeProvider(name, env = process.env, model = MODELS[name].id) {
   const m = MODELS[name];
   const apiKey = env[m.key];
   if (!apiKey) throw new Error(`${m.key} is missing (set it in .env, see .env.example) but --models includes ${name}`);
-  return m.make({ apiKey, model: m.id });
+  return m.make({ apiKey, model });
 }
 
 // Fake provider: streams the task's first expected answer as JSON in several chunks.
@@ -88,8 +101,8 @@ const gitSha = () => {
   }
 };
 
-export async function main(argv, { log = console.log, wait = sleep, providers: injected, lastRunPath = `${ROOT}test/voice/last-run.json` } = {}) {
-  const o = parseArgs(argv);
+export async function main(argv, { env = process.env, log = console.log, wait = sleep, providers: injected, lastRunPath = `${ROOT}test/voice/last-run.json` } = {}) {
+  const o = parseArgs(argv, env);
   if (!o.dryRun && !injected) {
     try {
       process.loadEnvFile(`${ROOT}.env`);
@@ -97,7 +110,7 @@ export async function main(argv, { log = console.log, wait = sleep, providers: i
       if (e.code !== 'ENOENT') throw e;
     }
   }
-  const providers = injected ?? (o.dryRun ? null : Object.fromEntries(o.models.map((m) => [m, makeProvider(m)])));
+  const providers = injected ?? (o.dryRun ? null : Object.fromEntries(o.models.map((m) => [m, makeProvider(m, process.env, o.ids[m])])));
   const tasks = JSON.parse(readFileSync(new URL('../test/voice/tasks.json', import.meta.url), 'utf8')).slice(0, o.limit);
   const runs = [];
   const meta = { date: new Date().toISOString().slice(0, 10), sha: gitSha() };
@@ -106,14 +119,14 @@ export async function main(argv, { log = console.log, wait = sleep, providers: i
       if (runs.length && !o.dryRun) await wait(o.delayMs);
       const provider = providers ? providers[name] : fakeProvider({ ...task, expect: task.expect.map(normalize) });
       const result = await runTask({ provider, text: task.text, timeoutMs: o.timeoutMs, wait: o.dryRun ? async () => {} : wait });
-      runs.push({ model: MODELS[name].id, taskId: task.id, result });
+      runs.push({ model: o.ids[name], taskId: task.id, result });
       if (!o.dryRun) writeFileSync(lastRunPath, `${JSON.stringify({ ...meta, runs }, null, 2)}\n`); // keep finished runs if we crash
-      log(`${MODELS[name].id} ${task.id} ${result.ok ? 'ok' : `fail (${result.errorKind})`} ${Math.round(result.timings.totalMs)} ms${result.providerRetries ? ` after ${result.providerRetries} retries` : ''}`);
+      log(`${o.ids[name]} ${task.id} ${result.ok ? 'ok' : `fail (${result.errorKind})`} ${Math.round(result.timings.totalMs)} ms${result.providerRetries ? ` after ${result.providerRetries} retries` : ''}`);
     }
   }
   const header = [
     '# Voice benchmark results', '',
-    `Models: ${o.models.map((m) => MODELS[m].id).join(', ')}${o.dryRun ? ' (dry run, fake provider)' : ''}  `,
+    `Models: ${o.models.map((m) => o.ids[m]).join(', ')}${o.dryRun ? ' (dry run, fake provider)' : ''}  `,
     `Per-call timeout: ${o.timeoutMs} ms${o.dryRun ? '' : `; delay between calls: ${o.delayMs} ms`}  `,
     `${runs.filter((x) => x.result.providerRetries).length} tasks needed provider retries  `,
     `Provider retries: on HTTP 429 or 503 the task is re-run after ${RETRY_WAITS_MS.map((x) => x / 1000).join(' s, then ')} s (up to ${RETRY_WAITS_MS.length} extra tries); only the final attempt counts.`, '',
