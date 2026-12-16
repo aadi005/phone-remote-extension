@@ -5,8 +5,16 @@ import { checkArgs, parseChunk, postSSE, redact } from './http.js';
 export const GEMINI_DEFAULT_MODEL = 'gemini-3.8-flash';
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
-export function createGemini({ apiKey, model, fetchImpl = fetch } = {}) {
+// Thinking levels, https://aistudio.google.com/docs/thinking (was ai.google.dev/gemini-api/docs/thinking):
+// lowest for gemini-3.8-flash is `low` (`minimal` is not supported there).
+// Sent as generationConfig.thinkingConfig.thinkingLevel; lowercase verified with a live call on 2026-12-16.
+const THINKING_LEVELS = ['low', 'medium', 'high'];
+export const GEMINI_DEFAULT_THINKING = 'low';
+
+export function createGemini({ apiKey, model, thinking, fetchImpl = fetch } = {}) {
   checkArgs('gemini', apiKey, model);
+  thinking ??= GEMINI_DEFAULT_THINKING;
+  if (!THINKING_LEVELS.includes(thinking)) throw new Error(`gemini: thinking must be one of ${THINKING_LEVELS.join(', ')}`);
   return {
     async *stream({ system, messages, schema, signal }) {
       const init = {
@@ -18,7 +26,11 @@ export function createGemini({ apiKey, model, fetchImpl = fetch } = {}) {
             role: m.role === 'assistant' ? 'model' : 'user',
             parts: [{ text: m.content }],
           })),
-          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseJsonSchema: schema,
+            thinkingConfig: { thinkingLevel: thinking },
+          },
         }),
         signal,
       };
