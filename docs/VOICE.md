@@ -28,8 +28,9 @@ results table (success, valid-JSON rate, latency, cost) in [RESULTS.md](RESULTS.
 ```
 
 - `reply` first (string, at most 200 chars), so the phone can show readable text while the rest streams.
-- `commands`: 0 to 5 items. `action` is an enum of `ACTIONS` minus `tab.activate`, `tab.list`, `scroll.by`,
-  `scroll.fling` (the model cannot know tab ids or gesture details). `args` is an object with optional
+- `commands`: 0 to 5 items. `action` is an enum of `ACTIONS` minus `tab.list`, `scroll.by`, `scroll.fling`
+  (gesture details). `tab.activate` is valid only with an id from the tab list sent with that request (titles and
+  site names of the current window, no URLs); any other id fails validation and is retried. `args` is an object with optional
   `seconds`, `value`, `delta`, `dir`, `rate`, `to`, `text`, `key`, `count`, `factor`.
 - An empty `commands` list with a `reply` means "not understood"; that is a valid answer.
 - Providers enforce the schema where they can (Gemini `responseJsonSchema`, OpenRouter `response_format`

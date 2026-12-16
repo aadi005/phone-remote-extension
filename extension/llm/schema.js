@@ -2,11 +2,12 @@
 import { validateCmd } from '../shared/protocol.js';
 
 // Explicit allow-list: a new protocol action is never callable by the LLM unless added here on purpose.
+// tab.activate is opt-in for the tab feature: validateVoiceReply accepts it only with an id from the tabs sent.
 export const VOICE_ACTIONS = Object.freeze([
   'media.toggle', 'media.play', 'media.pause', 'media.seekBy', 'media.seekTo', 'media.volumeSet',
   'media.volumeBy', 'media.muteToggle', 'media.rateBy', 'media.rateSet', 'media.skipAd', 'media.next',
   'media.prev', 'media.fullscreen', 'scroll.stop', 'scroll.page', 'key.text', 'key.special',
-  'tab.next', 'tab.prev', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.set',
+  'tab.next', 'tab.prev', 'tab.activate', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.set',
 ]);
 export const MAX_RAW_CHARS = 4096;
 export const MAX_REPLY_CHARS = 200;
@@ -14,7 +15,7 @@ export const MAX_COMMANDS = 5;
 
 const ARG_TYPES = Object.freeze({
   seconds: 'number', value: 'number', delta: 'number', dir: 'number', rate: 'number',
-  to: 'string', text: 'string', key: 'string', count: 'integer', factor: 'number',
+  to: 'string', text: 'string', key: 'string', count: 'integer', factor: 'number', id: 'integer',
 });
 
 // Strict json_schema providers (OpenAI style) need every property in `required` and no optional fields, so
@@ -53,7 +54,8 @@ const bad = (error) => ({ ok: false, error });
 const cut = (v) => String(v).slice(0, 80);
 
 // text -> {ok:true, reply, commands:[{action,args}]} | {ok:false, error}. The error is meant to be sent back to the model.
-export function validateVoiceReply(text) {
+// allowedIds: ids of the tabs sent with this request; tab.activate is valid only with one of them.
+export function validateVoiceReply(text, allowedIds = []) {
   if (typeof text !== 'string' || text.trim() === '') return bad('output is empty; reply with one JSON object');
   if (text.length > MAX_RAW_CHARS) return bad('output too long');
   let o;
@@ -82,6 +84,11 @@ export function validateVoiceReply(text) {
     const args = Object.fromEntries(Object.entries(c.args ?? {}).filter(([, v]) => v !== null));
     const v = validateCmd({ type: 'cmd', payload: { action: c.action, args } });
     if (!v.ok) return bad(`${at} (${c.action}) failed validation: ${v.error}; check its args ${cut(JSON.stringify(args))}`);
+    if (v.action === 'tab.activate' && !allowedIds.includes(v.args.id)) {
+      return bad(allowedIds.length
+        ? `${at} tab.activate id ${cut(v.args.id)} is not in the open tabs list; use one of: ${allowedIds.join(', ')}, or return no command`
+        : `${at} tab.activate is not available: no open tabs list was given; return no command`);
+    }
     commands.push({ action: v.action, args: v.args });
   }
   return { ok: true, reply: o.reply, commands };

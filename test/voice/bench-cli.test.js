@@ -71,8 +71,8 @@ test('--dry-run end to end: 100% success in the output file', async () => {
   const lines = [];
   const { runs } = await main(['--dry-run', '--out', out], { log: (l) => lines.push(l) });
   const md = readFileSync(out, 'utf8');
-  assert.equal(runs.length, 50);
-  assert.equal(lines.length, 50);
+  assert.equal(runs.length, 56);
+  assert.equal(lines.length, 56);
   assert.match(md, /Per-call timeout: 60000 ms  /);
   assert.match(md, /0 tasks needed provider retries/);
   assert.equal((md.match(/\| 100\.0 \| 100\.0 \| 100\.0 \| 0 \|/g) ?? []).length, 2);

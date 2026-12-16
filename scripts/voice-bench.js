@@ -80,10 +80,10 @@ export function fakeProvider(task) {
 
 // One task with a per-call timeout. Provider errors with HTTP 429/503 are re-run after 5 s, then 15 s (up to 2
 // extra tries); only the final attempt's result is kept, with providerRetries recording how many re-runs it took.
-export async function runTask({ provider, text, timeoutMs, waits = RETRY_WAITS_MS, wait = sleep }) {
+export async function runTask({ provider, text, tabs, timeoutMs, waits = RETRY_WAITS_MS, wait = sleep }) {
   for (let retries = 0; ; retries++) {
     const signal = AbortSignal.timeout(timeoutMs);
-    const result = await runVoice({ text, provider, signal });
+    const result = await runVoice({ text, tabs, provider, signal });
     if (signal.aborted && result.errorKind === 'provider') {
       result.errorKind = 'aborted';
       result.error = `timeout after ${timeoutMs} ms`;
@@ -118,7 +118,7 @@ export async function main(argv, { env = process.env, log = console.log, wait = 
     for (const task of tasks) {
       if (runs.length && !o.dryRun) await wait(o.delayMs);
       const provider = providers ? providers[name] : fakeProvider({ ...task, expect: task.expect.map(normalize) });
-      const result = await runTask({ provider, text: task.text, timeoutMs: o.timeoutMs, wait: o.dryRun ? async () => {} : wait });
+      const result = await runTask({ provider, text: task.text, tabs: task.tabs, timeoutMs: o.timeoutMs, wait: o.dryRun ? async () => {} : wait });
       runs.push({ model: o.ids[name], taskId: task.id, result });
       if (!o.dryRun) writeFileSync(lastRunPath, `${JSON.stringify({ ...meta, runs }, null, 2)}\n`); // keep finished runs if we crash
       log(`${o.ids[name]} ${task.id} ${result.ok ? 'ok' : `fail (${result.errorKind})`} ${Math.round(result.timings.totalMs)} ms${result.providerRetries ? ` after ${result.providerRetries} retries` : ''}`);

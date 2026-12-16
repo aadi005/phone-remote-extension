@@ -5,11 +5,11 @@ import { normalize, matches as rawMatches, percentile, stats, renderResults } fr
 import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
 
 const tasks = JSON.parse(readFileSync(new URL('./tasks.json', import.meta.url), 'utf8'));
-const CATS = ['simple', 'multi', 'words', 'ambiguous', 'nonsense'];
+const CATS = ['simple', 'multi', 'words', 'ambiguous', 'nonsense', 'tabs'];
 
-test('tasks: 25, unique ids, known categories, every expect valid and allowed', () => {
-  assert.equal(tasks.length, 25);
-  assert.equal(new Set(tasks.map((t) => t.id)).size, 25);
+test('tasks: 28, unique ids, known categories, every expect valid and allowed', () => {
+  assert.equal(tasks.length, 28);
+  assert.equal(new Set(tasks.map((t) => t.id)).size, 28);
   for (const t of tasks) {
     assert.ok(CATS.includes(t.category), t.id);
     assert.ok(typeof t.text === 'string' && t.text.length >= 1 && t.text.length <= 500, t.id);
@@ -99,7 +99,7 @@ test('stats: provider errors counted separately, percentages, cost', () => {
 
 test('renderResults: table, failed tasks, meta', () => {
   const md = renderResults(fake, tasks, { date: '2026-12-16', sha: 'abc1234' });
-  assert.match(md, /^Date: 2026-12-16 {2}\nGit sha: abc1234 {2}\nTasks: 25\n/);
+  assert.match(md, /^Date: 2026-12-16 {2}\nGit sha: abc1234 {2}\nTasks: 28\n/);
   assert.match(md, /\| model \| success % \| schema-valid first try % \| schema-valid after retry % \| provider errors \| median \/ p90 first-token ms \| median \/ p90 total ms \| cost USD \|/);
   assert.match(md, /\| gemini-3.8-flash \| 50.0 \| 50.0 \| 75.0 \| 2 \| 100 \/ 300 \| 200 \/ 900 \| \$0 \(paid tier \$0\.0\d+\) \|/);
   assert.match(md, /\| deepseek\/deepseek-v4.1-flash-1017 \| 100.0 \| 100.0 \| 100.0 \| 0 \| 100 \/ 100 \| 200 \/ 200 \| \$0.0020 \|/);
