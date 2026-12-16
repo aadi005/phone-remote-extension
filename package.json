@@ -16,7 +16,8 @@
     "deploy:signal": "bash scripts/deploy-signaling.sh",
     "deploy:web": "bash scripts/deploy-web.sh",
     "icons": "bash scripts/make-icons.sh",
-    "build:unpacked": "bash scripts/build-unpacked.sh"
+    "build:unpacked": "bash scripts/build-unpacked.sh",
+    "bench:voice": "node scripts/voice-bench.js"
   },
   "devDependencies": {
     "wrangler": "4.171.0"

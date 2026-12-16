@@ -20,7 +20,7 @@ test('origin pattern from URL', () => {
 
 test('restricted detection', () => {
   for (const u of ['chrome://settings', 'chrome-extension://abc/x.html', 'https://chromewebstore.google.com/detail/x',
-    'https://chrome.google.com/webstore/detail/x', 'file:///etc/hosts', 'about:blank', 'data:text/html,hi', 'edge://flags', 'view-source:https://a.com', 'ftp://a.com/', '']) {
+    'https://chrome.google.com/webstore/detail/x', 'https://openrouter.ai/chat', 'https://generativelanguage.googleapis.com/v1beta/x', 'file:///etc/hosts', 'about:blank', 'data:text/html,hi', 'edge://flags', 'view-source:https://a.com', 'ftp://a.com/', '']) {
     assert.ok(isRestricted(u), u);
     assert.equal(originPatternFor(u), null, u);
   }

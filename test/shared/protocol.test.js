@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PROTOCOL_VERSION, MAX_MSG_BYTES, ACTIONS, RATE_STEPS, ERRORS, encode, decode, validateCmd,
-  nextRate, clampState, createRateLimiter,
+  nextRate, clampState, createRateLimiter, VOICE_ERRORS,
 } from '../../shared/protocol.js';
 
 const NONCE = 'n'.repeat(22);
@@ -163,4 +163,37 @@ test('tab.* and zoom.* validators (T18)', () => {
   assert.equal(v('zoom.set', { factor: 5 }).ok, true);
   for (const bad of [{}, { factor: 0.2 }, { factor: 5.1 }, { factor: '1' }, { factor: Infinity }]) assert.equal(v('zoom.set', bad).error, 'bad_args');
   assert.equal(v('tab.close', { id: 1 }).error, 'unknown_action');
+});
+
+const dv = (type, payload, id = 'v1') => decode(JSON.stringify({ v: 1, type, id, payload }));
+
+test('voice: text trimmed, 1..500 chars, id required', () => {
+  assert.deepEqual(dv('voice', { text: '  pause it  ', extra: 1 }).msg.payload, { text: 'pause it' });
+  assert.equal(dv('voice', { text: 'x'.repeat(500) }).ok, true);
+  for (const p of [{ text: 'x'.repeat(501) }, { text: '   ' }, { text: '' }, { text: 5 }, {}]) assert.equal(dv('voice', p).error, 'bad_payload');
+  assert.equal(decode(JSON.stringify({ v: 1, type: 'voice', payload: { text: 'a' } })).error, 'bad_payload');
+});
+
+test('voice-delta: text <= 400, attempt 1|2', () => {
+  assert.deepEqual(dv('voice-delta', { text: 'hi', attempt: 2, x: 1 }).msg.payload, { text: 'hi', attempt: 2 });
+  assert.equal(dv('voice-delta', { text: 'x'.repeat(400), attempt: 1 }).ok, true);
+  for (const p of [{ text: 'x'.repeat(401), attempt: 1 }, { text: 'a', attempt: 3 }, { text: 'a' }, { attempt: 1 }]) assert.equal(dv('voice-delta', p).error, 'bad_payload');
+});
+
+test('voice-result: reply <= 200, error in VOICE_ERRORS, ran <= 5 of known actions', () => {
+  const ran = [{ action: 'media.pause', ok: true }, { action: 'media.seekBy', ok: false, error: 'no_media', x: 1 }];
+  assert.deepEqual(dv('voice-result', { ok: false, reply: 'r', error: 'timeout', ran }).msg.payload,
+    { ok: false, reply: 'r', error: 'timeout', ran: [ran[0], { action: 'media.seekBy', ok: false, error: 'no_media' }] });
+  assert.equal(dv('voice-result', { ok: true, reply: 'x'.repeat(200), ran: Array(5).fill(ran[0]) }).ok, true);
+  assert.equal(VOICE_ERRORS.length, 7);
+  const bad = [{}, { ok: 1 }, { ok: true, reply: 'x'.repeat(201) }, { ok: false, error: 'nope' }, { ok: true, ran: Array(6).fill(ran[0]) },
+    { ok: true, ran: 'x' }, { ok: true, ran: [{ action: 'rm', ok: true }] }, { ok: true, ran: [{ action: 'toString', ok: true }] },
+    { ok: true, ran: [{ action: 'media.play', ok: 'y' }] }, { ok: true, ran: [{ action: 'media.play', ok: true, error: 'bad' }] }, { ok: true, ran: [null] }];
+  for (const p of bad) assert.equal(dv('voice-result', p).error, 'bad_payload', JSON.stringify(p));
+});
+
+test('worst-case voice-result fits MAX_MSG_BYTES', () => {
+  const ran = Array(5).fill({ action: 'media.rateSet', ok: false, error: 'not_skippable_yet' });
+  assert.doesNotThrow(() => encode('voice-result', { ok: false, reply: '\u0001'.repeat(200), ran, error: 'invalid_output' }, 'i'.repeat(64)));
+  assert.doesNotThrow(() => encode('voice-delta', { text: '\u0001'.repeat(400), attempt: 2 }, 'i'.repeat(64)));
 });

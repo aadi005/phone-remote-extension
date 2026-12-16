@@ -1,5 +1,6 @@
 // Phone app shell (PLAN 7). Public API for tab modules (media.js, scroll.js, keyboard.js):
 //   sendCmd(action, args) -> Promise<{ok, error?, info?}>   (3 s timeout; never rejects; toasts errors)
+//   sendVoice(text, onDelta) -> Promise<{ok, reply?, ran?, error?}>   (45 s timeout; never rejects; no toasts, the Voice tab shows errors)
 //   onState(fn) -> unsubscribe                              (fn also gets the latest state immediately)
 //   registerTab({id, label, icon, mount(el)})               (mount runs once, the first time the tab is shown)
 //   onConnection(fn), isConnected()
@@ -93,6 +94,11 @@ export async function sendCmd(action, args = {}) {
   if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack), 'error'); }
   else if (ack.info === 'trusted_click') haptic([12, 40, 12]);
   return ack;
+}
+
+export async function sendVoice(text, onDelta) {
+  if (!session) return { ok: false, error: 'disconnected' };
+  return session.sendVoice(text, onDelta);
 }
 
 export function registerTab(tab) {

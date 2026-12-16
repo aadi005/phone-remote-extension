@@ -42,6 +42,24 @@ The manifest `key` pins the extension id, so every unpacked install gets the sam
 it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_IDS` in
 `signaling/wrangler.toml`). The `key` is a public key, not a secret.
 
+## Voice commands (AI)
+
+Open the **Voice** tab on the phone and speak or type a command such as "go back 30 seconds and turn it down a
+bit". An LLM turns it into commands from the remote's own command list, the reply streams to the phone as it
+arrives, and the extension runs the commands. Every reply is checked against a JSON schema and the same command
+checks as the phone buttons; an invalid reply is retried once with the error, and nothing runs unless it passes.
+
+1. Get an API key: Google AI Studio (Gemini, free tier) or OpenRouter (DeepSeek V4.1 Flash, paid, about $0.0001
+   per command).
+2. Click the extension, then **Voice settings**. Pick the provider, paste the key, optionally set a model (for
+   example `gemini-3.5-flash-lite`), and save.
+
+**Privacy.** Speech is turned into text by your phone's browser (Google or Apple may process the audio). Only the
+command text goes to the AI provider you picked; on Gemini's free tier Google may use it to improve its products.
+Keys stay in Chrome's local storage on your computer: they are never sent to the phone, never logged and never
+part of this repository. Design: [docs/VOICE.md](docs/VOICE.md). Benchmark of both models:
+[docs/RESULTS.md](docs/RESULTS.md).
+
 ## Develop
 
 ```bash

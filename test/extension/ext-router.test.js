@@ -8,7 +8,7 @@ import { route, noteState, pullState, getMediaFrame, setMediaFrame, _resetForTes
 
 test('isRestrictedUrl / isRestrictedError / originPattern', () => {
   for (const u of ['chrome://extensions', 'chrome-extension://abc/x.html', 'about:blank', 'view-source:https://a.b',
-    'https://chromewebstore.google.com/detail/x', 'https://chrome.google.com/webstore/category/extensions', 'chrome-error://chromewebdata/', ''])
+    'https://chromewebstore.google.com/detail/x', 'https://chrome.google.com/webstore/category/extensions', 'chrome-error://chromewebdata/', 'https://openrouter.ai/x', 'https://generativelanguage.googleapis.com/', ''])
     assert.equal(isRestrictedUrl(u), true, u);
   for (const u of ['https://example.com/', 'http://localhost:3000/', 'file:///tmp/a.html', undefined, 'https://chrome.google.com/foo'])
     assert.equal(isRestrictedUrl(u), false, String(u));

@@ -10,7 +10,8 @@ export const STATIC_MATCHES = [
 ];
 
 const RESTRICTED_SCHEME = /^(chrome|chrome-extension|chrome-error|chrome-untrusted|chrome-search|edge|about|devtools|view-source|file|data|blob|javascript|ftp|ws|wss):/i;
-const STORE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore)(\/|$)/i;
+const STORE = /^https:\/\/(chromewebstore\.google\.com|chrome\.google\.com\/webstore|generativelanguage\.googleapis\.com|openrouter\.ai)(\/|$)/i;
+// The last two are the voice API hosts: required for the SW fetch, never a remote-control target.
 
 // 'restricted' when no extension can ever run there; 'unknown' when the URL is not readable; else 'ok'.
 export function classifyUrl(url) {

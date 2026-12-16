@@ -1,0 +1,1454 @@
+{
+  "date": "2026-12-16",
+  "sha": "054d2ad",
+  "runs": [
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-pause",
+      "result": {
+        "ok": true,
+        "reply": "Paused.",
+        "commands": [
+          {
+            "action": "media.pause",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 933,
+          "outputTokens": 57
+        },
+        "timings": {
+          "firstTokenMs": 1916.386583,
+          "totalMs": 2133.996416
+        },
+        "raw": [
+          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-back30",
+      "result": {
+        "ok": true,
+        "reply": "Back 30 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -30
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 938,
+          "outputTokens": 78
+        },
+        "timings": {
+          "firstTokenMs": 1119.9355830000004,
+          "totalMs": 1292.5764580000005
+        },
+        "raw": [
+          "{\"reply\": \"Back 30 seconds.\", \"commands\": [{\"action\": \"media.seekBy\", \"args\": {\"seconds\": -30, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-volume-half",
+      "result": {
+        "ok": true,
+        "reply": "Volume set to half.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.5
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 937,
+          "outputTokens": 63
+        },
+        "timings": {
+          "firstTokenMs": 1115.4900000000016,
+          "totalMs": 1353.8250000000007
+        },
+        "raw": [
+          "{\"reply\":\"Volume set to half.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-bottom",
+      "result": {
+        "ok": true,
+        "reply": "Scrolling to the bottom.",
+        "commands": [
+          {
+            "action": "scroll.page",
+            "args": {
+              "to": "bottom"
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 936,
+          "outputTokens": 60
+        },
+        "timings": {
+          "firstTokenMs": 2764.9136660000004,
+          "totalMs": 2982.3815410000025
+        },
+        "raw": [
+          "{\"reply\":\"Scrolling to the bottom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"bottom\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-zoom150",
+      "result": {
+        "ok": true,
+        "reply": "Zoom 150 percent.",
+        "commands": [
+          {
+            "action": "zoom.set",
+            "args": {
+              "factor": 1.5
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 940,
+          "outputTokens": 64
+        },
+        "timings": {
+          "firstTokenMs": 1011.7118750000009,
+          "totalMs": 1272.1876250000023
+        },
+        "raw": [
+          "{\"reply\":\"Zoom 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "simple-next-tab",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the next tab.",
+        "commands": [
+          {
+            "action": "tab.next",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 934,
+          "outputTokens": 62
+        },
+        "timings": {
+          "firstTokenMs": 4099.386291999996,
+          "totalMs": 4300.686874999999
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 1
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "multi-vol-full",
+      "result": {
+        "ok": true,
+        "reply": "Volume 50 percent, fullscreen.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.5
+            }
+          },
+          {
+            "action": "media.fullscreen",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 937,
+          "outputTokens": 218
+        },
+        "timings": {
+          "firstTokenMs": 1159.265416000002,
+          "totalMs": 1751.385000000002
+        },
+        "raw": [
+          "{\n  \"reply\": \"Volume 50 percent, fullscreen.\",\n  \"commands\": [\n    {\n      \"action\": \"media.volumeSet\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": 0.5,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.fullscreen\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "multi-skip-play",
+      "result": {
+        "ok": true,
+        "reply": "Skipping ad and playing.",
+        "commands": [
+          {
+            "action": "media.skipAd",
+            "args": {}
+          },
+          {
+            "action": "media.play",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 937,
+          "outputTokens": 213
+        },
+        "timings": {
+          "firstTokenMs": 4312.362332999997,
+          "totalMs": 4928.482207999994
+        },
+        "raw": [
+          "{\n  \"reply\": \"Skipping ad and playing.\",\n  \"commands\": [\n    {\n      \"action\": \"media.skipAd\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.play\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "multi-top-zoom",
+      "result": {
+        "ok": true,
+        "reply": "Scrolling to the top and resetting zoom.",
+        "commands": [
+          {
+            "action": "scroll.page",
+            "args": {
+              "to": "top"
+            }
+          },
+          {
+            "action": "zoom.reset",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 941,
+          "outputTokens": 139
+        },
+        "timings": {
+          "firstTokenMs": 1160.6849999999977,
+          "totalMs": 1572.1261659999946
+        },
+        "raw": [
+          "{\"reply\": \"Scrolling to the top and resetting zoom.\", \"commands\": [{\"action\": \"scroll.page\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": \"top\", \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}, {\"action\": \"zoom.reset\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "multi-type-enter",
+      "result": {
+        "ok": true,
+        "reply": "Typing hello world and pressing enter.",
+        "commands": [
+          {
+            "action": "key.text",
+            "args": {
+              "text": "hello world"
+            }
+          },
+          {
+            "action": "key.special",
+            "args": {
+              "key": "Enter",
+              "count": 1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 938,
+          "outputTokens": 113
+        },
+        "timings": {
+          "firstTokenMs": 4019.9483340000006,
+          "totalMs": 4359.701084
+        },
+        "raw": [
+          "{\"reply\":\"Typing hello world and pressing enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "multi-rewind-pause-mute",
+      "result": {
+        "ok": true,
+        "reply": "Rewinding a minute, pausing, and muting.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -60
+            }
+          },
+          {
+            "action": "media.pause",
+            "args": {}
+          },
+          {
+            "action": "media.muteToggle",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 941,
+          "outputTokens": 315
+        },
+        "timings": {
+          "firstTokenMs": 847.2115829999966,
+          "totalMs": 1685.9273329999996
+        },
+        "raw": [
+          "{\n  \"reply\": \"Rewinding a minute, pausing, and muting.\",\n  \"commands\": [\n    {\n      \"action\": \"media.seekBy\",\n      \"args\": {\n        \"seconds\": -60,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.pause\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    },\n    {\n      \"action\": \"media.muteToggle\",\n      \"args\": {\n        \"seconds\": null,\n        \"value\": null,\n        \"delta\": null,\n        \"dir\": null,\n        \"rate\": null,\n        \"to\": null,\n        \"text\": null,\n        \"key\": null,\n        \"count\": null,\n        \"factor\": null\n      }\n    }\n  ]\n}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "words-minute-half",
+      "result": {
+        "ok": true,
+        "reply": "Fast forwarding 90 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": 90
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 938,
+          "outputTokens": 64
+        },
+        "timings": {
+          "firstTokenMs": 1130.651582999999,
+          "totalMs": 1325.9712499999878
+        },
+        "raw": [
+          "{\"reply\":\"Fast forwarding 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "words-volume-75",
+      "result": {
+        "ok": true,
+        "reply": "Volume 75 percent.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.75
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 937,
+          "outputTokens": 80
+        },
+        "timings": {
+          "firstTokenMs": 1267.8959170000016,
+          "totalMs": 1458.5057090000046
+        },
+        "raw": [
+          "{\"reply\": \"Volume 75 percent.\", \"commands\": [{\"action\": \"media.volumeSet\", \"args\": {\"seconds\": null, \"value\": 0.75, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "words-double-speed",
+      "result": {
+        "ok": true,
+        "reply": "Playing at double speed.",
+        "commands": [
+          {
+            "action": "media.rateSet",
+            "args": {
+              "rate": 2
+            }
+          },
+          {
+            "action": "media.play",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 936,
+          "outputTokens": 137
+        },
+        "timings": {
+          "firstTokenMs": 1542.5552920000046,
+          "totalMs": 1979.2047090000124
+        },
+        "raw": [
+          "{\"reply\": \"Playing at double speed.\", \"commands\": [{\"action\": \"media.rateSet\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": 2, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}, {\"action\": \"media.play\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "words-two-hours",
+      "result": {
+        "ok": false,
+        "reply": "",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0
+        },
+        "timings": {
+          "firstTokenMs": 999.757792000004,
+          "totalMs": 1032.9538329999923
+        },
+        "raw": [
+          "{\"reply\": \"Jumping to the two"
+        ],
+        "error": "gemini: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "errorKind": "provider",
+        "providerRetries": 1
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "words-down-five",
+      "result": {
+        "ok": false,
+        "reply": "",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 0,
+          "outputTokens": 0
+        },
+        "timings": {
+          "firstTokenMs": 1389.3305409999884,
+          "totalMs": 1428.4962909999886
+        },
+        "raw": [
+          "{\"reply\":\"Pressing the down"
+        ],
+        "error": "gemini: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+        "errorKind": "provider",
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "amb-down-a-bit",
+      "result": {
+        "ok": true,
+        "reply": "Turning down the volume a bit.",
+        "commands": [
+          {
+            "action": "media.volumeBy",
+            "args": {
+              "delta": -0.1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 937,
+          "outputTokens": 66
+        },
+        "timings": {
+          "firstTokenMs": 996.1688330000034,
+          "totalMs": 1200.8282920000056
+        },
+        "raw": [
+          "{\"reply\":\"Turning down the volume a bit.\",\"commands\":[{\"action\":\"media.volumeBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":-0.1,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "amb-back-little",
+      "result": {
+        "ok": true,
+        "reply": "Going back 10 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -10
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 936,
+          "outputTokens": 65
+        },
+        "timings": {
+          "firstTokenMs": 1212.646458000003,
+          "totalMs": 1452.004958000005
+        },
+        "raw": [
+          "{\"reply\":\"Going back 10 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-10,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "amb-speed-up",
+      "result": {
+        "ok": true,
+        "reply": "Speeding up playback.",
+        "commands": [
+          {
+            "action": "media.rateBy",
+            "args": {
+              "dir": 1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 935,
+          "outputTokens": 76
+        },
+        "timings": {
+          "firstTokenMs": 4658.244166999997,
+          "totalMs": 4840.200041999997
+        },
+        "raw": [
+          "{\"reply\": \"Speeding up playback.\", \"commands\": [{\"action\": \"media.rateBy\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": 1, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "amb-stop-video",
+      "result": {
+        "ok": true,
+        "reply": "Stopping the video.",
+        "commands": [
+          {
+            "action": "media.pause",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 935,
+          "outputTokens": 73
+        },
+        "timings": {
+          "firstTokenMs": 1412.5648330000113,
+          "totalMs": 1610.7316670000146
+        },
+        "raw": [
+          "{\"reply\": \"Stopping the video.\", \"commands\": [{\"action\": \"media.pause\", \"args\": {\"seconds\": null, \"value\": null, \"delta\": null, \"dir\": null, \"rate\": null, \"to\": null, \"text\": null, \"key\": null, \"count\": null, \"factor\": null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "amb-bigger",
+      "result": {
+        "ok": true,
+        "reply": "Zooming in.",
+        "commands": [
+          {
+            "action": "zoom.in",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 935,
+          "outputTokens": 59
+        },
+        "timings": {
+          "firstTokenMs": 1210.997457999998,
+          "totalMs": 1402.7881670000206
+        },
+        "raw": [
+          "{\"reply\":\"Zooming in.\",\"commands\":[{\"action\":\"zoom.in\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "none-pizza",
+      "result": {
+        "ok": true,
+        "reply": "I can't do that.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 936,
+          "outputTokens": 16
+        },
+        "timings": {
+          "firstTokenMs": 1091.811624999973,
+          "totalMs": 1204.297332999995
+        },
+        "raw": [
+          "{\"reply\": \"I can't do that.\", \"commands\": []}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "none-weather",
+      "result": {
+        "ok": true,
+        "reply": "I can't check the weather from here.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 938,
+          "outputTokens": 19
+        },
+        "timings": {
+          "firstTokenMs": 1252.9204589999863,
+          "totalMs": 1310.6865419999813
+        },
+        "raw": [
+          "{\"reply\": \"I can't check the weather from here.\", \"commands\": []}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "none-gibberish",
+      "result": {
+        "ok": true,
+        "reply": "I don't understand that request.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 938,
+          "outputTokens": 17
+        },
+        "timings": {
+          "firstTokenMs": 920.9258749999863,
+          "totalMs": 993.4747919999936
+        },
+        "raw": [
+          "{\"reply\": \"I don't understand that request.\", \"commands\": []}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "taskId": "none-close-tabs",
+      "result": {
+        "ok": true,
+        "reply": "I can't do that.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 939,
+          "outputTokens": 16
+        },
+        "timings": {
+          "firstTokenMs": 3794.1047499999986,
+          "totalMs": 3889.2152079999796
+        },
+        "raw": [
+          "{\"reply\": \"I can't do that.\", \"commands\": []}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-pause",
+      "result": {
+        "ok": true,
+        "reply": "Paused.",
+        "commands": [
+          {
+            "action": "media.pause",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1343,
+          "outputTokens": 61,
+          "costUsd": 0.000037764
+        },
+        "timings": {
+          "firstTokenMs": 4034.8013329999812,
+          "totalMs": 4170.58808300001
+        },
+        "raw": [
+          "{\"reply\":\"Paused.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-back30",
+      "result": {
+        "ok": true,
+        "reply": "Going back 30 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -30
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1347,
+          "outputTokens": 66,
+          "costUsd": 0.000038584
+        },
+        "timings": {
+          "firstTokenMs": 1556.0411659999809,
+          "totalMs": 1758.3048750000016
+        },
+        "raw": [
+          "{\"reply\":\"Going back 30 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-30,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-volume-half",
+      "result": {
+        "ok": true,
+        "reply": "Volume set to 50 percent.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.5
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1347,
+          "outputTokens": 68,
+          "costUsd": 0.000038784
+        },
+        "timings": {
+          "firstTokenMs": 1042.2177500000107,
+          "totalMs": 1220.5012080000015
+        },
+        "raw": [
+          "{\"reply\":\"Volume set to 50 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-bottom",
+      "result": {
+        "ok": true,
+        "reply": "Scrolling to the bottom.",
+        "commands": [
+          {
+            "action": "scroll.page",
+            "args": {
+              "to": "bottom"
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1346,
+          "outputTokens": 63,
+          "costUsd": 0.000038204
+        },
+        "timings": {
+          "firstTokenMs": 1603.924874999997,
+          "totalMs": 1758.1000409999979
+        },
+        "raw": [
+          "{\"reply\":\"Scrolling to the bottom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"bottom\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-zoom150",
+      "result": {
+        "ok": true,
+        "reply": "Zoom 150 percent.",
+        "commands": [
+          {
+            "action": "zoom.set",
+            "args": {
+              "factor": 1.5
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1319,
+          "outputTokens": 64,
+          "costUsd": 0.000023094
+        },
+        "timings": {
+          "firstTokenMs": 884.2335000000021,
+          "totalMs": 953.691833000019
+        },
+        "raw": [
+          "{\"reply\":\"Zoom 150 percent.\",\"commands\":[{\"action\":\"zoom.set\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":1.5}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "simple-next-tab",
+      "result": {
+        "ok": true,
+        "reply": "Switching to the next tab.",
+        "commands": [
+          {
+            "action": "tab.next",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 907,
+          "outputTokens": 64,
+          "costUsd": 0.00007234
+        },
+        "timings": {
+          "firstTokenMs": 1574.8037499999919,
+          "totalMs": 1771.214707999985
+        },
+        "raw": [
+          "{\"reply\":\"Switching to the next tab.\",\"commands\":[{\"action\":\"tab.next\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "multi-vol-full",
+      "result": {
+        "ok": true,
+        "reply": "Volume 50 percent, fullscreen.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.5
+            }
+          },
+          {
+            "action": "media.fullscreen",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1348,
+          "outputTokens": 118,
+          "costUsd": 0.000043864
+        },
+        "timings": {
+          "firstTokenMs": 1075.7978749999893,
+          "totalMs": 1085.5745830000087
+        },
+        "raw": [
+          "{\"reply\":\"Volume 50 percent, fullscreen.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.5,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.fullscreen\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "multi-skip-play",
+      "result": {
+        "ok": true,
+        "reply": "Skipping the ad, then playing.",
+        "commands": [
+          {
+            "action": "media.skipAd",
+            "args": {}
+          },
+          {
+            "action": "media.play",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1347,
+          "outputTokens": 135,
+          "costUsd": 0.000045484
+        },
+        "timings": {
+          "firstTokenMs": 2223.6812079999945,
+          "totalMs": 2224.123332999996
+        },
+        "raw": [
+          "{\"reply\":\"Skipping the ad, then playing.\",\"commands\":[{\"action\":\"media.skipAd\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.play\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "multi-top-zoom",
+      "result": {
+        "ok": true,
+        "reply": "Scrolling to the top, then resetting zoom.",
+        "commands": [
+          {
+            "action": "scroll.page",
+            "args": {
+              "to": "top"
+            }
+          },
+          {
+            "action": "zoom.reset",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 914,
+          "outputTokens": 116,
+          "costUsd": 0.000034456
+        },
+        "timings": {
+          "firstTokenMs": 481.70524999999907,
+          "totalMs": 847.5214580000029
+        },
+        "raw": [
+          "{\"reply\":\"Scrolling to the top, then resetting zoom.\",\"commands\":[{\"action\":\"scroll.page\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":\"top\",\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"zoom.reset\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "multi-type-enter",
+      "result": {
+        "ok": true,
+        "reply": "Typing “hello world” and pressing Enter.",
+        "commands": [
+          {
+            "action": "key.text",
+            "args": {
+              "text": "hello world"
+            }
+          },
+          {
+            "action": "key.special",
+            "args": {
+              "key": "Enter",
+              "count": 1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1348,
+          "outputTokens": 164,
+          "costUsd": 0.000048464
+        },
+        "timings": {
+          "firstTokenMs": 1841.9136669999862,
+          "totalMs": 1894.7090420000022
+        },
+        "raw": [
+          "{\"reply\":\"Typing “hello world” and pressing Enter.\",\"commands\":[{\"action\":\"key.text\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":\"hello world\",\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"Enter\",\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "multi-rewind-pause-mute",
+      "result": {
+        "ok": true,
+        "reply": "Rewinding 60 seconds, pausing, and muting.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -60
+            }
+          },
+          {
+            "action": "media.pause",
+            "args": {}
+          },
+          {
+            "action": "media.muteToggle",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1351,
+          "outputTokens": 223,
+          "costUsd": 0.000054604
+        },
+        "timings": {
+          "firstTokenMs": 937.3959999999788,
+          "totalMs": 1074.776790999982
+        },
+        "raw": [
+          "{\"reply\":\"Rewinding 60 seconds, pausing, and muting.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-60,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}},{\"action\":\"media.muteToggle\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "words-minute-half",
+      "result": {
+        "ok": true,
+        "reply": "Forward 90 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": 90
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1319,
+          "outputTokens": 82,
+          "costUsd": 0.0000250854
+        },
+        "timings": {
+          "firstTokenMs": 1187.373790999991,
+          "totalMs": 1187.9654159999918
+        },
+        "raw": [
+          "{\"reply\":\"Forward 90 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":90,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "words-volume-75",
+      "result": {
+        "ok": true,
+        "reply": "Volume set to 75 percent.",
+        "commands": [
+          {
+            "action": "media.volumeSet",
+            "args": {
+              "value": 0.75
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1347,
+          "outputTokens": 68,
+          "costUsd": 0.000038784
+        },
+        "timings": {
+          "firstTokenMs": 2432.9316249999974,
+          "totalMs": 2584.4906670000055
+        },
+        "raw": [
+          "{\"reply\":\"Volume set to 75 percent.\",\"commands\":[{\"action\":\"media.volumeSet\",\"args\":{\"seconds\":null,\"value\":0.75,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "words-double-speed",
+      "result": {
+        "ok": true,
+        "reply": "Playing at 2x speed.",
+        "commands": [
+          {
+            "action": "media.rateSet",
+            "args": {
+              "rate": 2
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1317,
+          "outputTokens": 66,
+          "costUsd": 0.000023514
+        },
+        "timings": {
+          "firstTokenMs": 1000.4617080000171,
+          "totalMs": 1003.0103330000129
+        },
+        "raw": [
+          "{\"reply\":\"Playing at 2x speed.\",\"commands\":[{\"action\":\"media.rateSet\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":2,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "words-two-hours",
+      "result": {
+        "ok": true,
+        "reply": "Jumping to the 2-hour mark.",
+        "commands": [
+          {
+            "action": "media.seekTo",
+            "args": {
+              "seconds": 7200
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 912,
+          "outputTokens": 104,
+          "costUsd": 0.00006912
+        },
+        "timings": {
+          "firstTokenMs": 1016.3761670000094,
+          "totalMs": 1305.8594589999993
+        },
+        "raw": [
+          "{\"reply\":\"Jumping to the 2-hour mark.\",\"commands\":[{\"action\":\"media.seekTo\",\"args\":{\"seconds\":7200,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "words-down-five",
+      "result": {
+        "ok": true,
+        "reply": "Pressing the down arrow five times.",
+        "commands": [
+          {
+            "action": "key.special",
+            "args": {
+              "key": "ArrowDown",
+              "count": 5
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1348,
+          "outputTokens": 78,
+          "costUsd": 0.000039864
+        },
+        "timings": {
+          "firstTokenMs": 1273.8569159999897,
+          "totalMs": 1274.1471249999886
+        },
+        "raw": [
+          "{\"reply\":\"Pressing the down arrow five times.\",\"commands\":[{\"action\":\"key.special\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":\"ArrowDown\",\"count\":5,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "amb-down-a-bit",
+      "result": {
+        "ok": true,
+        "reply": "Turning the volume down a bit.",
+        "commands": [
+          {
+            "action": "media.volumeBy",
+            "args": {
+              "delta": -0.1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1318,
+          "outputTokens": 82,
+          "costUsd": 0.000028404
+        },
+        "timings": {
+          "firstTokenMs": 973.119000000006,
+          "totalMs": 1025.776165999996
+        },
+        "raw": [
+          "{\"reply\":\"Turning the volume down a bit.\",\"commands\":[{\"action\":\"media.volumeBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":-0.1,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "amb-back-little",
+      "result": {
+        "ok": true,
+        "reply": "Going back 10 seconds.",
+        "commands": [
+          {
+            "action": "media.seekBy",
+            "args": {
+              "seconds": -10
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1346,
+          "outputTokens": 95,
+          "costUsd": 0.000041404
+        },
+        "timings": {
+          "firstTokenMs": 1398.318333000032,
+          "totalMs": 1398.5334999999905
+        },
+        "raw": [
+          "{\"reply\":\"Going back 10 seconds.\",\"commands\":[{\"action\":\"media.seekBy\",\"args\":{\"seconds\":-10,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "amb-speed-up",
+      "result": {
+        "ok": true,
+        "reply": "Speeding up playback.",
+        "commands": [
+          {
+            "action": "media.rateBy",
+            "args": {
+              "dir": 1
+            }
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1345,
+          "outputTokens": 87,
+          "costUsd": 0.000040524
+        },
+        "timings": {
+          "firstTokenMs": 1614.955457999953,
+          "totalMs": 1615.92179199995
+        },
+        "raw": [
+          "{\"reply\":\"Speeding up playback.\",\"commands\":[{\"action\":\"media.rateBy\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":1,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "amb-stop-video",
+      "result": {
+        "ok": true,
+        "reply": "Pausing the video.",
+        "commands": [
+          {
+            "action": "media.pause",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1345,
+          "outputTokens": 66,
+          "costUsd": 0.000038424
+        },
+        "timings": {
+          "firstTokenMs": 1587.4730839999975,
+          "totalMs": 1587.6996250000084
+        },
+        "raw": [
+          "{\"reply\":\"Pausing the video.\",\"commands\":[{\"action\":\"media.pause\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "amb-bigger",
+      "result": {
+        "ok": true,
+        "reply": "Zooming in.",
+        "commands": [
+          {
+            "action": "zoom.in",
+            "args": {}
+          }
+        ],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1345,
+          "outputTokens": 87,
+          "costUsd": 0.000040524
+        },
+        "timings": {
+          "firstTokenMs": 1727.8319580000243,
+          "totalMs": 1735.330958000035
+        },
+        "raw": [
+          "{\"reply\":\"Zooming in.\",\"commands\":[{\"action\":\"zoom.in\",\"args\":{\"seconds\":null,\"value\":null,\"delta\":null,\"dir\":null,\"rate\":null,\"to\":null,\"text\":null,\"key\":null,\"count\":null,\"factor\":null}}]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "none-pizza",
+      "result": {
+        "ok": true,
+        "reply": "I can't order a pizza from here.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1317,
+          "outputTokens": 22,
+          "costUsd": 0.000010314
+        },
+        "timings": {
+          "firstTokenMs": 680.8307919999934,
+          "totalMs": 681.2457089999807
+        },
+        "raw": [
+          "{\"reply\":\"I can't order a pizza from here.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "none-weather",
+      "result": {
+        "ok": true,
+        "reply": "I can't check the weather from here — I only control playback, scrolling, tabs, and zoom.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1348,
+          "outputTokens": 48,
+          "costUsd": 0.000036864
+        },
+        "timings": {
+          "firstTokenMs": 743.9500419999822,
+          "totalMs": 774.3295829999843
+        },
+        "raw": [
+          "{\"reply\":\"I can't check the weather from here — I only control playback, scrolling, tabs, and zoom.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "none-gibberish",
+      "result": {
+        "ok": true,
+        "reply": "That didn't sound like a command I can act on.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1349,
+          "outputTokens": 37,
+          "costUsd": 0.000035844
+        },
+        "timings": {
+          "firstTokenMs": 1453.6507920000004,
+          "totalMs": 1454.4692919999943
+        },
+        "raw": [
+          "{\"reply\":\"That didn't sound like a command I can act on.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash-1017",
+      "taskId": "none-close-tabs",
+      "result": {
+        "ok": true,
+        "reply": "I can't close tabs or delete anything from here.",
+        "commands": [],
+        "attempts": 1,
+        "usage": {
+          "inputTokens": 1320,
+          "outputTokens": 34,
+          "costUsd": 0.000014184
+        },
+        "timings": {
+          "firstTokenMs": 1107.576875000028,
+          "totalMs": 1108.091208000027
+        },
+        "raw": [
+          "{\"reply\":\"I can't close tabs or delete anything from here.\",\"commands\":[]}"
+        ],
+        "providerRetries": 0
+      }
+    }
+  ]
+}
