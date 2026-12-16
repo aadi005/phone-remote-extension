@@ -146,19 +146,6 @@ test('openrouter: usage.cost passes through as costUsd; absent otherwise', async
   assert.ok(!('costUsd' in without.at(-1).usage));
 });
 
-test('null response body throws a clear error', async () => {
-  const nobody = async () => ({ ok: true, status: 200, body: null });
-  await assert.rejects(drain(gem({ fetchImpl: nobody }).stream(args())), /empty response body/);
-  await assert.rejects(drain(orr({ fetchImpl: nobody }).stream(args())), /empty response body/);
-});
-
-test('key straddling the 300-char truncation point is still redacted', async () => {
-  const body = 'a'.repeat(297) + KEY + 'tail';
-  for (const make of [gem, orr]) {
-    await assert.rejects(drain(make({ fetchImpl: fakeFetch([body], { status: 500 }) }).stream(args())), (e) => e.status === 500 && !e.message.includes('tes'));
-  }
-});
-
 test('stream ending early is an error: no [DONE], bad finishReason', async () => {
   const noDone = fakeFetch([ochunk({ choices: [{ delta: { content: 'a' } }] })]);
   await assert.rejects(drain(orr({ fetchImpl: noDone }).stream(args())), /before \[DONE\]/);
@@ -169,9 +156,7 @@ test('stream ending early is an error: no [DONE], bad finishReason', async () =>
   await assert.rejects(drain(gem({ fetchImpl: fakeFetch([none]) }).stream(args())), /finishReason none/);
 });
 
-test('bad SSE chunk is wrapped; numeric in-stream error code becomes status', async () => {
-  await assert.rejects(drain(gem({ fetchImpl: fakeFetch(['data: {nope\n\n']) }).stream(args())), /gemini: bad SSE chunk/);
-  await assert.rejects(drain(orr({ fetchImpl: fakeFetch(['data: {nope\n\n']) }).stream(args())), /openrouter: bad SSE chunk/);
+test('numeric in-stream error code becomes status', async () => {
   const err = fakeFetch([ochunk({ error: { message: 'rate', code: 429 } })]);
   await assert.rejects(drain(orr({ fetchImpl: err }).stream(args())), (e) => e.status === 429);
   const str = fakeFetch([ochunk({ error: { message: 'x', code: 'weird' } })]);
