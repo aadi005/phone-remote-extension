@@ -123,3 +123,46 @@ test('command error text is forwarded only when it is a protocol error', async (
     assert.deepEqual(last(port).ran, [{ action: 'media.play', ok: false, ...want }]);
   }
 });
+
+test('last error is saved to session storage with the key removed', async () => {
+  const saved = [];
+  const chromeApi = { storage: { local: chromeWith(settings()).storage.local, session: { set: async (o) => { saved.push(o); } } } };
+  const port = mkPort();
+  const runVoice = async () => ({ ok: false, errorKind: 'provider', error: `gemini: HTTP 400 bad key ${PLANTED} here`, commands: [] });
+  await handleVoice(port, { id: 'v1', text: 'pause' }, { chromeApi, runVoice, makeProvider: () => ({}) });
+  assert.equal(last(port).error, 'provider_error');
+  assert.equal(saved.length, 1);
+  const v = saved[0].voiceLastError;
+  assert.equal(v.error, 'provider_error');
+  assert.match(v.detail, /^gemini: HTTP 400 bad key \[redacted\] here$/);
+  assert.ok(!JSON.stringify(saved).includes(PLANTED));
+});
+
+test('an exception is saved with the key removed, and handleVoice still resolves', async () => {
+  const saved = [];
+  const chromeApi = { storage: { local: chromeWith(settings()).storage.local, session: { set: () => { saved.push(1); throw new Error('sync throw'); } } } };
+  const port = mkPort();
+  const runVoice = async () => { throw new Error(`boom ${PLANTED}`); };
+  await handleVoice(port, { id: 'v1', text: 'pause' }, { chromeApi, runVoice, makeProvider: () => ({}) });
+  assert.equal(last(port).error, 'provider_error');
+  assert.equal(saved.length, 1);
+  const ok = []; const c2 = { storage: { local: chromeWith(settings()).storage.local, session: { set: async (o) => { ok.push(o); } } } };
+  await handleVoice(mkPort(), { id: 'v2', text: 'pause' }, { chromeApi: c2, runVoice, makeProvider: () => ({}) });
+  assert.match(ok[0].voiceLastError.detail, /^exception: Error: boom \[redacted\]$/);
+});
+
+test('the provider always gets a model: saved one, else the default', async () => {
+  const { GEMINI_DEFAULT_MODEL } = await import('../../extension/llm/gemini.js');
+  const { OPENROUTER_DEFAULT_MODEL } = await import('../../extension/llm/openrouter.js');
+  const { createGemini } = await import('../../extension/llm/gemini.js');
+  const seen = [];
+  const runVoice = async () => ({ ok: true, reply: 'ok', commands: [] });
+  for (const [voice, want] of [
+    [settings(), GEMINI_DEFAULT_MODEL],
+    [settings({ provider: 'openrouter', openrouterKey: PLANTED }), OPENROUTER_DEFAULT_MODEL],
+    [settings({ model: 'gemini-3.1-flash-lite' }), 'gemini-3.1-flash-lite'],
+  ]) {
+    await handleVoice(mkPort(), { id: 'v1', text: 'pause' }, { chromeApi: chromeWith(voice), runVoice, makeProvider: (o) => { seen.push(o.model); return createGemini(o); } });
+    assert.equal(seen.at(-1), want);
+  }
+});
