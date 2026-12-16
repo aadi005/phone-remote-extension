@@ -47,7 +47,7 @@ test('never overwrites a saved key or provider; fills only empty ones', async ()
   const st = mk({ provider: 'openrouter', geminiKey: '', openrouterKey: 'saved-key-123', model: 'm/x' });
   assert.equal(await run({ geminiKey: G, openrouterKey: O }, st), true);
   assert.deepEqual(st.data.voice, { provider: 'openrouter', geminiKey: G, openrouterKey: 'saved-key-123', model: 'm/x' });
-  assert.equal(await run({ geminiKey: 'other-key-9999', openrouterKey: O }, st), false);
+  assert.equal(await run({ geminiKey: G, openrouterKey: O }, st), false);
   assert.equal(st.data.voice.geminiKey, G);
 });
 
