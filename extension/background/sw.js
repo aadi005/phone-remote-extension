@@ -3,6 +3,7 @@
 import * as session from './session.js';
 import { noteState, pullState, forgetTab, injectOpenTabs } from './router.js';
 import { afterPermissionChange, syncRegisteredScripts } from './permissions.js';
+import { seedLocalKeys } from './local-keys.js';
 
 const HANDLERS = {
   getStatus: () => session.status().then((status) => ({ ok: true, status })),
@@ -40,12 +41,14 @@ chrome.tabs.onRemoved.addListener((tabId) => { forgetTab(tabId); });
 // Keep the dynamically registered content script equal to the granted optional origins (also covers grants and
 // removals made from chrome://extensions or by the popup).
 const resync = () => { syncRegisteredScripts().catch(() => {}); };
+// Local builds only: fill empty voice keys from local-keys.json when scripts/build-unpacked.sh wrote one.
+const seedKeys = () => { seedLocalKeys({ fetchFn: fetch, url: chrome.runtime.getURL('local-keys.json'), storage: chrome.storage.local }).catch(() => {}); };
 chrome.permissions.onAdded.addListener(resync);
 chrome.permissions.onRemoved.addListener(resync);
 
 // Browser restart clears storage.session, so there is nothing to resume; extension updates likewise.
-chrome.runtime.onStartup.addListener(() => { session.recover().catch(() => {}); resync(); });
-chrome.runtime.onInstalled.addListener(() => { session.recover().catch(() => {}); resync(); injectOpenTabs(); });
+chrome.runtime.onStartup.addListener(() => { session.recover().catch(() => {}); resync(); seedKeys(); });
+chrome.runtime.onInstalled.addListener(() => { session.recover().catch(() => {}); resync(); seedKeys(); injectOpenTabs(); });
 
 // Every SW wake: bring the offscreen document back if a session is supposed to be live.
 session.recover().catch(() => {});
