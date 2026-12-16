@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runVoice } from '../../extension/llm/run.js';
-import { SYSTEM_PROMPT, retryMessages } from '../../extension/llm/prompt.js';
-import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
+import { SYSTEM_PROMPT, EXAMPLES, retryMessages } from '../../extension/llm/prompt.js';
+import { VOICE_ACTIONS, MAX_RAW_CHARS, validateVoiceReply } from '../../extension/llm/schema.js';
 
 const GOOD = '{"reply":"Paused.","commands":[{"action":"media.pause","args":{}}]}';
 // attempts: array of arrays of chunks, or an Error to throw.
@@ -27,7 +27,6 @@ test('valid first try streams deltas and sums usage', async () => {
   const r = await runVoice({ text: '  pause  ', provider: p, onDelta: (t, a) => seen.push([t, a]) });
   assert.equal(r.ok, true);
   assert.equal(r.attempts, 1);
-  assert.equal(r.firstTryValid, true);
   assert.deepEqual(r.commands, [{ action: 'media.pause', args: {} }]);
   assert.deepEqual(seen, [[GOOD.slice(0, 20), 1], [GOOD.slice(20), 1]]);
   assert.deepEqual(r.raw, [GOOD]);
@@ -44,7 +43,6 @@ test('retry path: invalid then valid', async () => {
   const r = await runVoice({ text: 'pause', provider: p, onDelta: (t, a) => seen.push(a) });
   assert.equal(r.ok, true);
   assert.equal(r.attempts, 2);
-  assert.equal(r.firstTryValid, false);
   assert.deepEqual(seen, [1, 2]);
   assert.deepEqual(r.usage, { inputTokens: 20, outputTokens: 10 });
   assert.equal(r.raw.length, 2);
@@ -59,7 +57,6 @@ test('invalid twice: ok false, exactly two provider calls', async () => {
   const r = await runVoice({ text: 'pause', provider: p });
   assert.equal(r.ok, false);
   assert.equal(r.attempts, 2);
-  assert.equal(r.firstTryValid, false);
   assert.equal(p.calls.length, 2);
   assert.match(r.error, /"reply" must be a string/);
   assert.deepEqual(r.commands, []);
@@ -126,4 +123,52 @@ test('retryMessages appends bad output and error without mutating', () => {
   assert.equal(r[2].role, 'user');
   assert.match(r[2].content, /not valid JSON/);
   assert.match(r[2].content, /JSON only/);
+});
+
+test('every prompt example validates and uses the all-args null shape', () => {
+  for (const e of EXAMPLES) {
+    const v = validateVoiceReply(e.output);
+    assert.equal(v.ok, true, e.input);
+    for (const c of JSON.parse(e.output).commands) assert.equal(Object.keys(c.args).length, 10);
+  }
+  assert.match(SYSTEM_PROMPT, /null/);
+});
+
+test('stream is cut off past MAX_RAW_CHARS and retried once', async () => {
+  let pulled = 0;
+  const calls = [];
+  const p = {
+    async *stream(req) {
+      calls.push(req);
+      if (calls.length === 2) { yield { type: 'delta', text: GOOD }; yield { type: 'done', usage: {} }; return; }
+      for (let i = 0; i < 100; i++) { pulled++; yield { type: 'delta', text: 'x'.repeat(1000) }; }
+    },
+  };
+  const r = await runVoice({ text: 'pause', provider: p });
+  assert.equal(r.ok, true);
+  assert.equal(r.attempts, 2);
+  assert.ok(pulled <= Math.ceil(MAX_RAW_CHARS / 1000) + 1, `pulled ${pulled}`);
+  assert.match(calls[1].messages[2].content, /output too long/);
+});
+
+test('costUsd is summed only when finite', async () => {
+  const p = fake([['nope'], [GOOD]], { inputTokens: 1, outputTokens: 1, costUsd: 0.25 });
+  assert.equal((await runVoice({ text: 'pause', provider: p })).usage.costUsd, 0.5);
+  const q = fake([[GOOD]], { inputTokens: 1, outputTokens: 1, costUsd: 'x' });
+  assert.equal('costUsd' in (await runVoice({ text: 'pause', provider: q })).usage, false);
+});
+
+test('aborted signal skips the retry', async () => {
+  const ac = new AbortController();
+  const p = fake([['nope'], [GOOD]]);
+  p.stream = (orig => async function* (req) { ac.abort(); yield* orig(req); })(p.stream.bind(p));
+  const r = await runVoice({ text: 'pause', provider: p, signal: ac.signal });
+  assert.equal(r.ok, false);
+  assert.equal(r.error, 'aborted');
+  assert.equal(r.attempts, 1);
+});
+
+test('throwing onDelta returns an error result', async () => {
+  const r = await runVoice({ text: 'pause', provider: fake([[GOOD]]), onDelta: () => { throw new Error('boom'); } });
+  assert.deepEqual([r.ok, r.error], [false, 'boom']);
 });

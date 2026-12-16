@@ -1,6 +1,6 @@
 // Runs one voice request against a provider: stream, validate, retry once on invalid output.
 import { SYSTEM_PROMPT, retryMessages } from './prompt.js';
-import { VOICE_SCHEMA, validateVoiceReply } from './schema.js';
+import { MAX_RAW_CHARS, VOICE_SCHEMA, validateVoiceReply } from './schema.js';
 
 export const MAX_INPUT_CHARS = 500;
 
@@ -9,8 +9,10 @@ const redact = (s) => String(s).replace(/(key=|Bearer\s+)[^\s&"']+/gi, '$1[redac
 
 export async function runVoice({ text, provider, onDelta, now = () => performance.now(), signal } = {}) {
   const out = {
-    ok: false, reply: '', commands: [], attempts: 0, firstTryValid: false,
-    usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: null, totalMs: 0 }, raw: [],
+    ok: false, reply: '', commands: [], attempts: 0,
+    usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: null, totalMs: 0 },
+    raw: [], // per-attempt model text for the benchmark; never send it to the phone
+
   };
   const t0 = now();
   const finish = (error) => {
@@ -32,10 +34,13 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
         if (ev.type === 'delta' && typeof ev.text === 'string') {
           if (out.timings.firstTokenMs === null) out.timings.firstTokenMs = now() - t0;
           raw += ev.text;
+          // A throwing onDelta is treated like a provider error (caught below).
           if (onDelta) onDelta(ev.text, attempt);
+          if (raw.length > MAX_RAW_CHARS) break; // stop reading; validation fails with 'output too long'
         } else if (ev.type === 'done' && ev.usage) {
           out.usage.inputTokens += Number(ev.usage.inputTokens) || 0;
           out.usage.outputTokens += Number(ev.usage.outputTokens) || 0;
+          if (Number.isFinite(ev.usage.costUsd)) out.usage.costUsd = (out.usage.costUsd ?? 0) + ev.usage.costUsd;
         }
       }
     } catch (e) {
@@ -48,10 +53,10 @@ export async function runVoice({ text, provider, onDelta, now = () => performanc
       out.ok = true;
       out.reply = v.reply;
       out.commands = v.commands;
-      out.firstTryValid = attempt === 1;
       return finish();
     }
     lastError = v.error;
+    if (attempt === 1 && signal?.aborted) return finish('aborted');
     if (attempt === 1) messages = retryMessages(messages, raw, v.error);
   }
   return finish(lastError);
