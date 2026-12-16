@@ -23,6 +23,7 @@ class Rec {
   start() { if (env.throwStart) throw new Error('InvalidStateError'); this.calls.push('start'); }
   stop() { this.calls.push('stop'); }
   abort() { this.calls.push('abort'); }
+  addEventListener(t, f) { (this.ls ||= {})[t] = f; }
 }
 const node = () => { const l = {}; return { l, textContent: '', value: '', setAttribute() {}, replaceChildren() {}, addEventListener: (t, f) => { l[t] = f; } }; };
 globalThis.document = { hidden: false, createElement: node, addEventListener: (t, f) => { env.docL[t] = f; } };
@@ -41,7 +42,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 await import('../../phone/voice.js');
 const root = { append(...k) { this.kids = k; } };
 env.tab.mount(root);
-const [mic, input, , status, , , err] = root.kids;
+const [mic, input, , status, , , err, vlog] = root.kids;
 const tap = () => mic.l.click();
 const last = () => env.recs.at(-1);
 const said = (r, transcript, isFinal = false) => r.onresult({ resultIndex: 0, results: [Object.assign([{ transcript }], { isFinal })] });
@@ -124,4 +125,36 @@ test('start() throwing shows the error and does not block the next tap for MIC_C
   tap();
   assert.equal(env.recs.length, before + 2);
   assert.ok(last().calls.includes('start'));
+});
+
+test('mic log shows start and end, and marks a stale recognizer as old-', () => {
+  end(last()); advance(MIC_CLOSE_MS);
+  tap();
+  const a = last();
+  a.ls.start();
+  assert.match(vlog.textContent, /^mic v7 · n=\d+ lang=xx-YY standalone=no · tap 0 · new:xx-YY \d+ · start \d+$/);
+  hide(); // cancel: a is now stale
+  a.ls.audiostart();
+  assert.match(vlog.textContent, /cancel \d+ · old-audiostart \d+$/);
+  end(a); advance(MIC_SETTLE_MS);
+  tap();
+  const b = last();
+  said(b, 'secret words'); end(b);
+  assert.match(vlog.textContent, /result:1 \d+ · end \d+ · heard:12 \d+$/);
+  assert.ok(!vlog.textContent.includes('secret'));
+  assert.match(vlog.textContent, /n=\d+ lang/);
+});
+
+test('mic log tells error:no-speech apart from heard:0, and the listen counter grows', () => {
+  advance(MIC_CLOSE_MS);
+  tap();
+  const n1 = Number(vlog.textContent.match(/n=(\d+)/)[1]);
+  last().onerror({ error: 'no-speech' });
+  assert.match(vlog.textContent, /error:no-speech \d+$/);
+  assert.ok(!/heard/.test(vlog.textContent));
+  advance(MIC_CLOSE_MS);
+  tap();
+  assert.equal(Number(vlog.textContent.match(/n=(\d+)/)[1]), n1 + 1);
+  end(last()); // empty end -> "heard nothing" path
+  assert.match(vlog.textContent, /end \d+ · heard:0 \d+$/);
 });
