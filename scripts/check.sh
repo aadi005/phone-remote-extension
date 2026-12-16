@@ -31,6 +31,9 @@ for dest in extension/shared phone/shared; do
   done
 done
 
+echo "== no local-keys.json tracked"
+[ -n "$(git ls-files | grep -E '(^|/)local-keys\.json$')" ] && bad "local-keys.json is tracked (holds API keys)"
+
 echo "== forbidden APIs in extension/"
 pat='(^|[^A-Za-z0-9_$.])eval\(|new Function\b|importScripts\(\s*["'"'"'`]https?:|<script[^>]*src=["'"'"']?(https?:)?//'
 if [ ! -d extension ]; then echo "skip: extension/ does not exist yet"

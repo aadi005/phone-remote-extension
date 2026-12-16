@@ -54,6 +54,11 @@ checks as the phone buttons; an invalid reply is retried once with the error, an
 2. Click the extension, then **Voice settings**. Pick the provider, paste the key, optionally set a model (for
    example `gemini-3.5-flash-lite`), and save.
 
+**Use your own keys from .env (local builds).** Put `GEMINI_API_KEY` and/or `OPENROUTER_API_KEY` in a `.env` in
+the repo root, run `npm run build:unpacked`, and reload the extension. The build writes `local-keys.json` into
+`dist/unpacked` only (gitignored, mode 0600, never committed); on startup it fills empty key fields and never
+overwrites a key you saved.
+
 **Privacy.** Speech is turned into text by your phone's browser (Google or Apple may process the audio). Only the
 command text goes to the AI provider you picked; on Gemini's free tier Google may use it to improve its products.
 Keys stay in Chrome's local storage on your computer: they are never sent to the phone, never logged and never
