@@ -4,6 +4,9 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs, makeProvider, runTask, main } from '../../scripts/voice-bench.js';
+import { GEMINI_DEFAULT_MODEL } from '../../extension/llm/gemini.js';
+import { OPENROUTER_DEFAULT_MODEL } from '../../extension/llm/openrouter.js';
+import { PRICES } from '../../extension/llm/prices.js';
 
 const okJson = JSON.stringify({ reply: 'ok', commands: [{ action: 'media.pause', args: {} }] });
 // provider failing with `msg` for the first `fails` calls, then valid
@@ -88,4 +91,25 @@ test('a key inside a provider error never reaches the output files; last-run.jso
   await main(['--models', 'gemini', '--limit', '2', '--delay-ms', '0', '--out', out], { log() {}, wait: noWait(), providers, lastRunPath });
   for (const f of [out, lastRunPath]) assert.ok(!readFileSync(f, 'utf8').includes(key), f);
   assert.equal(JSON.parse(readFileSync(lastRunPath, 'utf8')).runs.length, 2);
+});
+
+test('model overrides: env GEMINI_MODEL / OPENROUTER_MODEL, defaults otherwise, bad ids rejected', () => {
+  assert.deepEqual(parseArgs([], {}).ids, { gemini: GEMINI_DEFAULT_MODEL, openrouter: OPENROUTER_DEFAULT_MODEL });
+  assert.deepEqual(parseArgs([], { GEMINI_MODEL: ' gemini-3.5-flash-lite ', OPENROUTER_MODEL: 'a/b:free' }).ids, { gemini: 'gemini-3.5-flash-lite', openrouter: 'a/b:free' });
+  for (const v of ['', '  ', 'bad id', '-x', 'a?b=1']) {
+    assert.throws(() => parseArgs([], { GEMINI_MODEL: v }), /GEMINI_MODEL must be a model id/, JSON.stringify(v));
+    assert.throws(() => parseArgs([], { OPENROUTER_MODEL: v }), /OPENROUTER_MODEL must be a model id/, JSON.stringify(v));
+  }
+});
+
+test('results header shows the overridden model ids', async () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'vb-')), 'r.md');
+  await main(['--dry-run', '--limit', '1', '--out', out], { env: { GEMINI_MODEL: 'gemini-3.5-flash-lite' }, log: () => {} });
+  assert.match(readFileSync(out, 'utf8'), /Models: gemini-3\.5-flash-lite, deepseek\/deepseek-v4\.1-flash-1017 \(dry run/);
+});
+
+test('PRICES entry for gemini-3.5-flash-lite has the expected shape', () => {
+  const p = PRICES['gemini-3.5-flash-lite'];
+  assert.deepEqual([p.inputPerM, p.outputPerM, p.freeTier], [0.3, 2.5, true]);
+  assert.match(p.source, /^https:\/\/aistudio\.google\.com\//);
 });
