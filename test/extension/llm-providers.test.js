@@ -9,30 +9,20 @@ const schema = { type: 'object', properties: { x: { type: 'string' } } };
 const args = (extra = {}) => ({ system: 'sys', messages: [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'yo' }], schema, ...extra });
 
 const fakeFetch = (chunks, init = {}) => {
-  const calls = [];
   const fn = async (url, opts) => {
-    calls.push({ url, opts });
-    const body = new ReadableStream({
-      start(c) {
-        for (const x of chunks) c.enqueue(new TextEncoder().encode(x));
-        c.close();
-      },
-    });
-    return new Response(body, { status: 200, ...init });
+    fn.calls.push({ url, opts });
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start: (c) => (chunks.forEach((x) => c.enqueue(enc.encode(x))), c.close()) }), init);
   };
-  fn.calls = calls;
+  fn.calls = [];
   return fn;
 };
-const drain = async (it) => {
-  const out = [];
-  for await (const e of it) out.push(e);
-  return out;
-};
+const drain = async (it) => Array.fromAsync(it);
 
 const gem = (o) => createGemini({ apiKey: KEY, model: 'm', ...o });
 const orr = (o) => createOpenRouter({ apiKey: KEY, model: 'm', ...o });
-const gchunk = (text, usage) =>
-  `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }], ...(usage && { usageMetadata: usage }) })}\r\n\r\n`;
+const gchunk = (text, usage, finishReason = 'STOP') =>
+  `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] }, finishReason }], ...(usage && { usageMetadata: usage }) })}\r\n\r\n`;
 
 test('gemini: request shape, key only in header', async () => {
   const f = fakeFetch([gchunk('{}')]);
@@ -44,17 +34,17 @@ test('gemini: request shape, key only in header', async () => {
   const b = JSON.parse(opts.body);
   assert.deepEqual(b.systemInstruction, { parts: [{ text: 'sys' }] });
   assert.deepEqual(b.contents.map((c) => c.role), ['user', 'model']);
-  assert.deepEqual(b.generationConfig, { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0 });
+  assert.deepEqual(b.generationConfig, { responseMimeType: 'application/json', responseJsonSchema: schema });
 });
 
 test('gemini: deltas split mid-line, last usage wins, done once', async () => {
-  const full = gchunk('{"a"') + gchunk(':1}', { promptTokenCount: 5, candidatesTokenCount: 7 });
+  const full = gchunk('{"a"', null, undefined) + gchunk(':1}', { promptTokenCount: 5, candidatesTokenCount: 7, thoughtsTokenCount: 2 });
   const f = fakeFetch([full.slice(0, 30), full.slice(30, 120), full.slice(120)]);
   const ev = await drain(gem({ fetchImpl: f }).stream(args()));
   assert.deepEqual(ev, [
     { type: 'delta', text: '{"a"' },
     { type: 'delta', text: ':1}' },
-    { type: 'done', usage: { inputTokens: 5, outputTokens: 7 } },
+    { type: 'done', usage: { inputTokens: 5, outputTokens: 9 } },
   ]);
 });
 
@@ -129,7 +119,7 @@ test('openrouter: HTTP error, in-stream error, empty stream, only [DONE]', async
 
 test('openrouter: signal passed to fetch', async () => {
   const ac = new AbortController();
-  const f = fakeFetch([ochunk({ choices: [{ delta: { content: 'a' } }] })]);
+  const f = fakeFetch([ochunk({ choices: [{ delta: { content: 'a' } }] }), 'data: [DONE]\n\n']);
   await drain(orr({ fetchImpl: f }).stream(args({ signal: ac.signal })));
   assert.equal(f.calls[0].opts.signal, ac.signal);
 });
@@ -160,4 +150,49 @@ test('null response body throws a clear error', async () => {
   const nobody = async () => ({ ok: true, status: 200, body: null });
   await assert.rejects(drain(gem({ fetchImpl: nobody }).stream(args())), /empty response body/);
   await assert.rejects(drain(orr({ fetchImpl: nobody }).stream(args())), /empty response body/);
+});
+
+test('key straddling the 300-char truncation point is still redacted', async () => {
+  const body = 'a'.repeat(297) + KEY + 'tail';
+  for (const make of [gem, orr]) {
+    await assert.rejects(drain(make({ fetchImpl: fakeFetch([body], { status: 500 }) }).stream(args())), (e) => e.status === 500 && !e.message.includes('tes'));
+  }
+});
+
+test('stream ending early is an error: no [DONE], bad finishReason', async () => {
+  const noDone = fakeFetch([ochunk({ choices: [{ delta: { content: 'a' } }] })]);
+  await assert.rejects(drain(orr({ fetchImpl: noDone }).stream(args())), /before \[DONE\]/);
+  for (const reason of ['MAX_TOKENS', 'SAFETY']) {
+    await assert.rejects(drain(gem({ fetchImpl: fakeFetch([gchunk('x', null, reason)]) }).stream(args())), new RegExp(reason));
+  }
+  const none = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: 'x' }] } }] })}\n\n`;
+  await assert.rejects(drain(gem({ fetchImpl: fakeFetch([none]) }).stream(args())), /finishReason none/);
+});
+
+test('bad SSE chunk is wrapped; numeric in-stream error code becomes status', async () => {
+  await assert.rejects(drain(gem({ fetchImpl: fakeFetch(['data: {nope\n\n']) }).stream(args())), /gemini: bad SSE chunk/);
+  await assert.rejects(drain(orr({ fetchImpl: fakeFetch(['data: {nope\n\n']) }).stream(args())), /openrouter: bad SSE chunk/);
+  const err = fakeFetch([ochunk({ error: { message: 'rate', code: 429 } })]);
+  await assert.rejects(drain(orr({ fetchImpl: err }).stream(args())), (e) => e.status === 429);
+  const str = fakeFetch([ochunk({ error: { message: 'x', code: 'weird' } })]);
+  await assert.rejects(drain(orr({ fetchImpl: str }).stream(args())), (e) => e.status === undefined);
+});
+
+test('aborting mid-read rejects', async () => {
+  for (const make of [gem, orr]) {
+    const ac = new AbortController();
+    const f = async (url, opts) =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode(': hi\n\n'));
+            opts.signal.addEventListener('abort', () => c.error(opts.signal.reason));
+          },
+        }),
+      );
+    const it = make({ fetchImpl: f }).stream(args({ signal: ac.signal }));
+    const p = drain(it);
+    setTimeout(() => ac.abort(new Error('aborted')), 10);
+    await assert.rejects(p, /aborted/);
+  }
 });
