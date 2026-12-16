@@ -14,6 +14,7 @@ results table (success, valid-JSON rate, latency, cost) in [RESULTS.md](RESULTS.
 | Models | Gemini Flash (Google AI Studio API, free tier) and DeepSeek V4.1 Flash via OpenRouter (`deepseek/deepseek-v4.1-flash-1017`, paid, about $0.045 / $0.25 per 1M tokens in/out). No local model. |
 | Where the LLM call runs | Service worker: it owns `chrome.storage` and the command router. The offscreen document only relays. |
 | API keys | Entered by the user on an extension options page, kept in `chrome.storage.local`. Never in the repo, never sent to the phone, never logged. |
+| Gemini thinking | Set to the lowest level the default model allows (`low`) for latency; voice commands are short (owner, 2026-12-16). |
 | Speech to text | On the phone: Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`). A text box is the fallback and is what the benchmark uses. |
 | Privacy | Only the command text goes to the chosen provider. Gemini's free tier may use prompts to improve Google's products; the README says so. |
 

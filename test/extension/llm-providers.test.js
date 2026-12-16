@@ -34,7 +34,18 @@ test('gemini: request shape, key only in header', async () => {
   const b = JSON.parse(opts.body);
   assert.deepEqual(b.systemInstruction, { parts: [{ text: 'sys' }] });
   assert.deepEqual(b.contents.map((c) => c.role), ['user', 'model']);
-  assert.deepEqual(b.generationConfig, { responseMimeType: 'application/json', responseJsonSchema: schema });
+  assert.deepEqual(b.generationConfig, {
+    responseMimeType: 'application/json',
+    responseJsonSchema: schema,
+    thinkingConfig: { thinkingLevel: 'low' },
+  });
+});
+
+test('gemini: thinking override is sent, bad value throws', async () => {
+  const f = fakeFetch([gchunk('{}')]);
+  await drain(gem({ thinking: 'high', fetchImpl: f }).stream(args()));
+  assert.equal(JSON.parse(f.calls[0].opts.body).generationConfig.thinkingConfig.thinkingLevel, 'high');
+  for (const bad of ['', 'LOW', 'off', 0, null, {}]) assert.throws(() => gem({ thinking: bad }), /thinking/);
 });
 
 test('gemini: deltas split mid-line, last usage wins, done once', async () => {
