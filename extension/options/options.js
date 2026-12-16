@@ -32,9 +32,7 @@ function formValues() {
   };
 }
 
-// Load first, listeners after: a Save can never run against unloaded state.
-try {
-  const { voice } = await chrome.storage.local.get('voice');
+function adopt(voice) {
   const r = cleanVoiceSettings(voice);
   if (r.ok) saved = r.value;
   else if (voice && typeof voice === 'object') {
@@ -42,7 +40,14 @@ try {
     const str = (v) => (typeof v === 'string' ? v : '');
     saved = { provider: voice.provider === 'openrouter' ? 'openrouter' : 'gemini', geminiKey: str(voice.geminiKey), openrouterKey: str(voice.openrouterKey) };
   }
+}
+
+// Load first, listeners after: a Save can never run against unloaded state.
+try {
+  adopt((await chrome.storage.local.get('voice')).voice);
   render();
+  // Keys seeded from local-keys.json after this page opened: show them so a Save cannot wipe them.
+  chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.voice) { adopt(c.voice.newValue); render(); } });
   $('save').disabled = false;
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();

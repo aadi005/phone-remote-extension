@@ -15,6 +15,7 @@ dist/
 *.key
 *.crx
 secrets/
+local-keys.json
 
 # build output, local state, tooling
 coverage/
