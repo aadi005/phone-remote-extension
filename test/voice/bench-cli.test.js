@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs, makeProvider, runTask, main } from '../../scripts/voice-bench.js';
+
+const okJson = JSON.stringify({ reply: 'ok', commands: [{ action: 'media.pause', args: {} }] });
+// provider failing with `msg` for the first `fails` calls, then valid
+const flaky = (fails, msg) => {
+  let calls = 0;
+  return { calls: () => calls, async *stream() {
+    if (calls++ < fails) throw new Error(msg);
+    yield { type: 'delta', text: okJson };
+  } };
+};
+const noWait = (log = []) => async (ms) => { log.push(ms); };
+
+test('parseArgs: defaults and flags', () => {
+  const d = parseArgs([]);
+  assert.deepEqual([d.models, d.delayMs, d.timeoutMs, d.out, d.dryRun, d.limit], [['gemini', 'openrouter'], 4000, 60000, 'docs/RESULTS.md', false, Infinity]);
+  const o = parseArgs(['--models', 'gemini', '--limit', '3', '--delay-ms', '0', '--timeout-ms', '50', '--out', 'x.md', '--dry-run']);
+  assert.deepEqual([o.models, o.limit, o.delayMs, o.timeoutMs, o.out, o.dryRun], [['gemini'], 3, 0, 50, 'x.md', true]);
+});
+
+test('parseArgs: bad flags error', () => {
+  for (const a of [['--nope'], ['--models', 'gpt'], ['--models'], ['--limit', '0'], ['--limit', 'x'], ['--delay-ms', '-1'], ['--timeout-ms', '1.5'], ['--out']]) {
+    assert.throws(() => parseArgs(a), /unknown|needs/, a.join(' '));
+  }
+});
+
+test('missing key: clear error, no key text', () => {
+  assert.throws(() => makeProvider('gemini', { OPENROUTER_API_KEY: 'sk-secretvalue123' }), (e) => /GEMINI_API_KEY is missing/.test(e.message) && !e.message.includes('secretvalue'));
+});
+
+test('503 is retried (5 s then 15 s) and then succeeds', async () => {
+  const p = flaky(2, 'gemini: HTTP 503 high demand');
+  const waits = [];
+  const r = await runTask({ provider: p, text: 'pause', timeoutMs: 1000, wait: noWait(waits) });
+  assert.equal(r.ok, true);
+  assert.equal(r.providerRetries, 2);
+  assert.deepEqual(waits, [5000, 15000]);
+});
+
+test('gives up after 2 extra tries; non-retryable errors are not retried', async () => {
+  const p = flaky(99, 'openrouter: HTTP 429 rate limited');
+  const r = await runTask({ provider: p, text: 'pause', timeoutMs: 1000, wait: noWait() });
+  assert.equal(r.ok, false);
+  assert.equal(r.errorKind, 'provider');
+  assert.equal(r.providerRetries, 2);
+  assert.equal(p.calls(), 3);
+  const q = flaky(99, 'HTTP 401 unauthorized');
+  assert.equal((await runTask({ provider: q, text: 'pause', timeoutMs: 1000, wait: noWait() })).providerRetries, 0);
+  assert.equal(q.calls(), 1);
+});
+
+test('timeout maps to aborted and is not retried', async () => {
+  const hang = { async *stream({ signal }) {
+    await new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('HTTP 503 aborted'))));
+  } };
+  const r = await runTask({ provider: hang, text: 'pause', timeoutMs: 20, wait: noWait() });
+  assert.equal(r.errorKind, 'aborted');
+  assert.equal(r.providerRetries, 0);
+});
+
+test('--dry-run end to end: 100% success in the output file', async () => {
+  const out = join(mkdtempSync(join(tmpdir(), 'vb-')), 'r.md');
+  const lines = [];
+  const { runs } = await main(['--dry-run', '--out', out], { log: (l) => lines.push(l) });
+  const md = readFileSync(out, 'utf8');
+  assert.equal(runs.length, 50);
+  assert.equal(lines.length, 50);
+  assert.match(md, /Per-call timeout: 60000 ms/);
+  assert.equal((md.match(/\| 100\.0 \| 100\.0 \| 100\.0 \| 0 \|/g) ?? []).length, 2);
+});
