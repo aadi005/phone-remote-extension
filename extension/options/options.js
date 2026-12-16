@@ -43,6 +43,7 @@ try {
     saved = { provider: voice.provider === 'openrouter' ? 'openrouter' : 'gemini', geminiKey: str(voice.geminiKey), openrouterKey: str(voice.openrouterKey) };
   }
   render();
+  $('save').disabled = false;
   $('form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const ok = await persist(formValues());
