@@ -10,8 +10,9 @@ const errOf = (s) => {
   return v.error;
 };
 
-test('VOICE_ACTIONS excludes tab.activate, tab.list, scroll.by, scroll.fling', () => {
-  for (const a of ['tab.activate', 'tab.list', 'scroll.by', 'scroll.fling']) assert.ok(!VOICE_ACTIONS.includes(a));
+test('VOICE_ACTIONS excludes tab.list, scroll.by, scroll.fling', () => {
+  for (const a of ['tab.list', 'scroll.by', 'scroll.fling']) assert.ok(!VOICE_ACTIONS.includes(a));
+  assert.ok(VOICE_ACTIONS.includes('tab.activate')); // opt-in for the tab feature; needs an id from the tabs list
   assert.ok(VOICE_ACTIONS.includes('media.seekBy') && VOICE_ACTIONS.includes('zoom.set'));
 });
 
@@ -72,8 +73,8 @@ test('validateCmd failures report action, index and code', () => {
   assert.match(errOf(reply([{ action: 'scroll.page', args: { to: null } }])), /bad_args/);
 });
 
-test('VOICE_ACTIONS has 24 entries, all real protocol actions', () => {
-  assert.equal(VOICE_ACTIONS.length, 24);
+test('VOICE_ACTIONS has 25 entries, all real protocol actions', () => {
+  assert.equal(VOICE_ACTIONS.length, 25);
   for (const a of VOICE_ACTIONS) assert.ok(Object.hasOwn(ACTIONS, a), a);
 });
 
@@ -100,4 +101,20 @@ test('prototype-ish names are rejected or inert', () => {
   assert.deepEqual(v.commands, [{ action: 'media.pause', args: {} }]);
   assert.equal({}.a, undefined);
   assert.match(errOf('{"reply":"x","commands":[],"__proto__":1,"constructor":2}'), /unexpected top-level key/);
+});
+
+test('tab.activate is valid only with an id from the allowed list', () => {
+  const act = (id) => reply([{ action: 'tab.activate', args: { id } }]);
+  assert.deepEqual(validateVoiceReply(act(12), [11, 12]).commands, [{ action: 'tab.activate', args: { id: 12 } }]);
+  const unknown = validateVoiceReply(act(99), [11, 12]);
+  assert.equal(unknown.ok, false);
+  assert.match(unknown.error, /commands\[0\] tab\.activate id 99 is not in the open tabs list; use one of: 11, 12/);
+  assert.match(validateVoiceReply(act(12)).error, /no open tabs list was given/);
+  assert.match(validateVoiceReply(act(12), []).error, /no open tabs list was given/);
+  assert.match(validateVoiceReply(reply([{ action: 'tab.activate', args: { id: -1 } }]), [-1]).error, /failed validation/);
+  assert.match(validateVoiceReply(reply([{ action: 'tab.activate', args: {} }]), [1]).error, /failed validation/);
+});
+
+test('VOICE_SCHEMA allows a nullable integer id arg', () => {
+  assert.deepEqual(VOICE_SCHEMA.properties.commands.items.properties.args.properties.id, { type: ['integer', 'null'] });
 });
