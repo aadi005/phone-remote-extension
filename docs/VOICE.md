@@ -99,6 +99,29 @@ answer is noted in the options page's last-error line.
 4. Calls run one at a time. On HTTP 429 or 503 the task is re-run after 5 s, then 15 s (up to 2 extra tries);
    only the final attempt counts. Raw runs go to `test/voice/last-run.json` (never contains keys).
 
+## Mic on iPhone
+
+The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is WebKit too). Owner report
+(2026-12-16): sometimes "Listening…" shows but no words ever appear. Findings:
+
+- The page plays no audio and holds no audio session: the wake lock is `navigator.wakeLock` only (no silent
+  video or `AudioContext`), `haptic()` is `navigator.vibrate` (absent on iOS), and WebRTC is data channel only.
+- Known WebKit behaviour: a recognizer can go deaf with no result, no error and no `end` event, typically when
+  started right after another one, or after other audio changed the audio session (WebKit bug 317741, fixed
+  in WebKit in 2026; web-speech-api issue 96). On iOS 18 results may never be final and the last interim can be
+  empty.
+- The phone therefore runs one recognizer at a time: a new tap waits until the previous one has ended plus 1 s
+  ("Mic is still closing…"; 3 s if its `end` never comes), it never calls `abort()` on a recognizer that already
+  ended or errored, the English retry (unsupported phone language) starts only after the first one's `end`, it
+  keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
+  `end`.
+
+If the mic still fails:
+1. Wait a second and tap again, or tap the text box and use the keyboard's dictation key (the keyboard mic).
+2. Settings → Apps → Safari → Microphone → Allow, so Safari does not ask again on every page load.
+3. Settings → General → Keyboard → Enable Dictation must be on (otherwise the error says so).
+4. Brave on iOS is a separate app on WebKit: if it never works there, use Safari (WebKit bug 239816).
+
 ## Tasks (one PR each, base `development`, soft 300 lines)
 
 | Task | Branch | Content | Depends on |
