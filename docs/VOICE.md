@@ -1,0 +1,83 @@
+# Voice commands (LLM): plan
+
+Speak or type a command on the phone ("go back 30 seconds and turn it down a bit"). An LLM turns it into
+JSON commands from the existing whitelist (`shared/protocol.js` `ACTIONS`), the reply streams back to the
+phone while it arrives, and the extension runs the commands through the normal command path.
+
+Also covers the EAG session 2 assignment: two models, streaming, schema-checked JSON with one retry, and a
+results table (success, valid-JSON rate, latency, cost) in [RESULTS.md](RESULTS.md).
+
+## Decisions
+
+| Topic | Decision |
+| --- | --- |
+| Models | Gemini Flash (Google AI Studio API, free tier) and DeepSeek V4.1 Flash via OpenRouter (`deepseek/deepseek-v4.1-flash-1017`, paid, about $0.045 / $0.25 per 1M tokens in/out). No local model. |
+| Where the LLM call runs | Service worker: it owns `chrome.storage` and the command router. The offscreen document only relays. |
+| API keys | Entered by the user on an extension options page, kept in `chrome.storage.local`. Never in the repo, never sent to the phone, never logged. |
+| Speech to text | On the phone: Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`). A text box is the fallback and is what the benchmark uses. |
+| Privacy | Only the command text goes to the chosen provider. Gemini's free tier may use prompts to improve Google's products; the README says so. |
+
+## Output schema
+
+```json
+{"reply": "Going back 30 seconds and lowering the volume",
+ "commands": [{"action": "media.seekBy", "args": {"seconds": -30}},
+              {"action": "media.volumeBy", "args": {"delta": -0.1}}]}
+```
+
+- `reply` first (string, at most 200 chars), so the phone can show readable text while the rest streams.
+- `commands`: 0 to 5 items. `action` is an enum of `ACTIONS` minus `tab.activate`, `tab.list`, `scroll.by`,
+  `scroll.fling` (the model cannot know tab ids or gesture details). `args` is an object with optional
+  `seconds`, `value`, `delta`, `dir`, `rate`, `to`, `text`, `key`, `count`, `factor`.
+- An empty `commands` list with a `reply` means "not understood"; that is a valid answer.
+- Providers enforce the schema where they can (Gemini `responseJsonSchema`, OpenRouter `response_format`
+  `json_schema` with `strict: true` and `provider.require_parameters: true`), but the extension never trusts
+  that.
+
+## Validation and retry
+
+Every reply, from either provider:
+1. `JSON.parse`.
+2. Shape check against the schema (types, required fields, limits, no extra top-level keys).
+3. Every command through `validateCmd` from `shared/protocol.js` (the same check phone buttons get).
+
+If any step fails: retry once, sending the model its previous output and the exact error. If the retry also
+fails, nothing runs and the phone shows the error. Result object:
+`{ok, reply, commands, attempts, error?, usage: {inputTokens, outputTokens}, timings: {firstTokenMs, totalMs}}`.
+
+## Streaming path
+
+```
+phone --DC 'voice' {text}--> offscreen --port {kind:'voice', id, text}--> SW
+SW: provider stream -> port {kind:'voice-delta', id, delta} -> offscreen -> DC 'voice-delta' -> phone (shown live)
+SW: validate (+ retry) -> port {kind:'voice-result', id, ...} -> DC 'voice-result' -> phone
+SW: run each valid command through the router, in order, like a phone 'cmd'
+```
+
+New DataChannel message types in `shared/protocol.js`: `voice` (phone to laptop, `text` 1 to 500 chars),
+`voice-delta` and `voice-result` (laptop to phone). One voice request at a time per session; a new one while
+busy is refused. Rate limit: the existing per-message limiter plus at most 10 voice requests per minute.
+
+## Benchmark
+
+`scripts/voice-bench.js` runs the same core code in Node (keys from a gitignored `.env`) over
+`test/voice/tasks.json`: about 25 utterances with the expected commands (simple, multi-step, numbers in words,
+ambiguous, and nonsense that should give no commands). Per model it records:
+- success: the final commands equal the expected ones (order-sensitive, numbers within a small tolerance)
+- valid JSON on the first attempt, and after the retry
+- latency: time to first token and total (median and p90)
+- cost: from token usage; Gemini free tier is $0, with its paid-tier price shown too
+
+It writes the table to `docs/RESULTS.md`.
+
+## Tasks (one PR each, base `development`, soft 300 lines)
+
+| Task | Branch | Content | Depends on |
+| --- | --- | --- | --- |
+| V1 | `feat/llm-core` | `extension/llm/`: schema + validation, Gemini and OpenRouter streaming clients (SSE parsing), run-with-one-retry. Unit tests with mocked `fetch`. Runs in both the SW and Node. | — |
+| V2 | `feat/voice-benchmark` | `test/voice/tasks.json`, `scripts/voice-bench.js`, `docs/RESULTS.md` generator, `.env.example`. | V1 |
+| V3 | `feat/voice-extension` | Protocol message types (+ `npm run sync`), options page for provider/keys, SW handler and offscreen relay, `host_permissions` for the two API hosts. | V1 |
+| V4 | `feat/voice-phone` | Phone Voice screen: mic button, text fallback, live streamed reply, result and errors. | V3 |
+| V5 | `docs/voice-results` | Run the benchmark with real keys, commit `docs/RESULTS.md`, README voice + privacy section, demo video link. | V2, V4 |
+
+V2 and V3 can run in parallel.
