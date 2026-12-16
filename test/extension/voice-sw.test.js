@@ -297,15 +297,15 @@ test('once attempt-2 text is posted, the fallback try is not streamed', async ()
   await run(port, { chromeApi: both(), ...s, ...fast });
   assert.deepEqual(port.msgs.filter((m) => m.kind === 'voice-delta').map((x) => [x.attempt, x.text]), [[1, 'One'], [2, 'Two']]);
   assert.equal(last(port).reply, '(via DeepSeek) Three');
-
+});
 // ---- tab context ----
 import { voiceTabs, MAX_VOICE_TABS } from '../../extension/background/voice.js';
 const tab = (id, o = {}) => ({ id, index: id, title: `T${id}`, url: `https://s${id}.example.com/path/x?q=secret#h`, ...o });
 const act = (id) => reply('Switching.', [{ action: 'tab.activate', args: { id } }]);
-const withTabs = (tabs) => ({ storage: chromeWith(settings()).storage, tabs: { query: async () => tabs } });
+const chromeTabs = (tabs) => ({ storage: chromeWith(settings()).storage, tabs: { query: async () => tabs } });
 
 test('voiceTabs: hostname only, 80-char titles, restricted skipped, active first, capped', () => {
-  const l = voiceTabs([tab(1), tab(2, { active: true, title: 'x'.repeat(200) }), tab(3, { url: 'chrome://settings' }), tab(4, { url: undefined }), tab(5, { title: 'a\n b' })]);
+  const l = voiceTabs([tab(1), tab(2, { active: true, title: 'x'.repeat(200) }), tab(3, { url: 'chrome://settings' }), tab(4, { url: undefined }), tab(5, { title: 'a\n b' }), tab(6, { incognito: true })]);
   assert.deepEqual(l.map((t) => t.id), [2, 1, 5]);
   assert.equal(l[0].title.length, 80);
   assert.deepEqual(l[1], { id: 1, title: 'T1', site: 's1.example.com' });
@@ -317,7 +317,7 @@ test('voiceTabs: hostname only, 80-char titles, restricted skipped, active first
 test('handleVoice passes tabs and runs tab.activate through the router', async () => {
   const port = mkPort(); const calls = []; const seen = [];
   await handleVoice(port, { id: 'v1', text: 'open tab two' }, {
-    chromeApi: withTabs([tab(1, { active: true }), tab(2), tab(3, { url: 'about:blank' })]),
+    chromeApi: chromeTabs([tab(1, { active: true }), tab(2), tab(3, { url: 'about:blank' })]),
     makeProvider: fakeProvider([act(2)]),
     runVoice: (a) => { seen.push(a.tabs); return import('../../extension/llm/run.js').then((m) => m.runVoice(a)); },
     route: async (c) => { calls.push(c); return { ok: true }; },
@@ -330,7 +330,7 @@ test('handleVoice passes tabs and runs tab.activate through the router', async (
 test('handleVoice: id outside the tab list never reaches the router; fallback provider gets the tabs too', async () => {
   const port = mkPort(); const calls = []; const seen = [];
   await handleVoice(port, { id: 'v1', text: 'x' }, {
-    chromeApi: { ...withTabs([tab(1)]), storage: chromeWith(settings({ openrouterKey: 'zzplantedvaluezz2' })).storage },
+    chromeApi: { ...chromeTabs([tab(1)]), storage: chromeWith(settings({ openrouterKey: 'zzplantedvaluezz2' })).storage },
     retryDelayMs: 0,
     makeProvider: (o, n) => (n === 'gemini' ? { async *stream() { throw new Error('HTTP 503 high demand'); } } : fakeProvider([act(77), act(77)])()),
     runVoice: (a) => { seen.push(a.tabs.length); return import('../../extension/llm/run.js').then((m) => m.runVoice(a)); },

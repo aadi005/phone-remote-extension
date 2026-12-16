@@ -21,15 +21,16 @@ export const MAX_VOICE_TABS = 30;
 let busy = false;
 
 // Current window's tabs for the model: {id, title (80 chars), site (hostname only)}; active first, then tab order.
+// The allowedIds check in validateVoiceReply is the only scope guard for voice: tabctl's tab.activate just calls tabs.update.
 // No URLs or page content; restricted/internal pages and anything without a parseable URL are skipped.
 export function voiceTabs(rawTabs) {
   const list = sortTabs(rawTabs).flatMap((t) => {
     let site;
-    try { if (!isRestrictedUrl(t?.url)) site = new URL(t.url).hostname; } catch { /* unparseable: skip */ }
+    try { if (!t?.incognito && !isRestrictedUrl(t?.url)) site = new URL(t.url).hostname; } catch { /* unparseable: skip */ }
     if (!site || !Number.isSafeInteger(t.id)) return [];
-    return [{ id: t.id, title: (typeof t.title === 'string' ? t.title : '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled', site, active: !!t.active }];
+    return [{ id: t.id, title: (typeof t.title === 'string' ? t.title : '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Untitled', site, active: t.active ? 1 : 0 }];
   });
-  return [...list.filter((t) => t.active), ...list.filter((t) => !t.active)].slice(0, MAX_VOICE_TABS).map(({ id, title, site }) => ({ id, title, site }));
+  return list.sort((a, b) => b.active - a.active).slice(0, MAX_VOICE_TABS).map(({ id, title, site }) => ({ id, title, site }));
 }
 
 // deps (tests): {chromeApi, route, runVoice, makeProvider, timeoutMs, retryDelayMs}

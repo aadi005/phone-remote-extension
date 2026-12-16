@@ -7,9 +7,9 @@ import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
 const tasks = JSON.parse(readFileSync(new URL('./tasks.json', import.meta.url), 'utf8'));
 const CATS = ['simple', 'multi', 'words', 'ambiguous', 'nonsense', 'tabs'];
 
-test('tasks: 28, unique ids, known categories, every expect valid and allowed', () => {
-  assert.equal(tasks.length, 28);
-  assert.equal(new Set(tasks.map((t) => t.id)).size, 28);
+test('tasks: 29, unique ids, known categories, every expect valid and allowed', () => {
+  assert.equal(tasks.length, 29);
+  assert.equal(new Set(tasks.map((t) => t.id)).size, 29);
   for (const t of tasks) {
     assert.ok(CATS.includes(t.category), t.id);
     assert.ok(typeof t.text === 'string' && t.text.length >= 1 && t.text.length <= 500, t.id);
@@ -21,6 +21,12 @@ test('tasks: 28, unique ids, known categories, every expect valid and allowed', 
   }
   assert.deepEqual(new Set(tasks.map((t) => t.category)), new Set(CATS));
   for (const t of tasks.filter((x) => x.category === 'nonsense')) assert.deepEqual(t.expect, [[]]);
+});
+
+test('tab tasks: every expected tab.activate id is in its own tabs list', () => {
+  for (const t of tasks.filter((x) => x.category === 'tabs')) {
+    for (const c of t.expect.flat().filter((x) => x.action === 'tab.activate')) assert.ok(t.tabs.some((b) => b.id === c.args.id), t.id);
+  }
 });
 
 test('normalize fills defaults and rejects invalid commands', () => {
@@ -99,7 +105,7 @@ test('stats: provider errors counted separately, percentages, cost', () => {
 
 test('renderResults: table, failed tasks, meta', () => {
   const md = renderResults(fake, tasks, { date: '2026-12-16', sha: 'abc1234' });
-  assert.match(md, /^Date: 2026-12-16 {2}\nGit sha: abc1234 {2}\nTasks: 28\n/);
+  assert.match(md, /^Date: 2026-12-16 {2}\nGit sha: abc1234 {2}\nTasks: 29\n/);
   assert.match(md, /\| model \| success % \| schema-valid first try % \| schema-valid after retry % \| provider errors \| median \/ p90 first-token ms \| median \/ p90 total ms \| cost USD \|/);
   assert.match(md, /\| gemini-3.8-flash \| 50.0 \| 50.0 \| 75.0 \| 2 \| 100 \/ 300 \| 200 \/ 900 \| \$0 \(paid tier \$0\.0\d+\) \|/);
   assert.match(md, /\| deepseek\/deepseek-v4.1-flash-1017 \| 100.0 \| 100.0 \| 100.0 \| 0 \| 100 \/ 100 \| 200 \/ 200 \| \$0.0020 \|/);

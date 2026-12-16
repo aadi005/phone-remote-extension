@@ -133,7 +133,7 @@ test('retryMessages appends bad output and error without mutating', () => {
 
 test('every prompt example validates and uses the all-args null shape', () => {
   for (const e of EXAMPLES) {
-    const v = validateVoiceReply(e.output, [12]);
+    const v = validateVoiceReply(e.output, [407]);
     assert.equal(v.ok, true, e.input);
     for (const c of JSON.parse(e.output).commands) assert.equal(Object.keys(c.args).length, 11);
   }
@@ -186,7 +186,7 @@ const ACT = (id) => `{"reply":"Switching.","commands":[{"action":"tab.activate",
 test('tabs are listed in the user message; none means the plain text', async () => {
   const p = fake([[GOOD], [GOOD]]);
   await runVoice({ text: 'open youtube', provider: p, tabs: TABS });
-  assert.equal(p.calls[0].messages[0].content, 'open youtube\n\nOpen tabs:\n[11] Home - YouTube · www.youtube.com\n[12] Inbox · mail.google.com');
+  assert.equal(p.calls[0].messages[0].content, 'open youtube\n\nOpen tabs:\n[11] "Home - YouTube" · www.youtube.com\n[12] "Inbox" · mail.google.com');
   await runVoice({ text: 'pause', provider: p });
   assert.equal(p.calls[1].messages[0].content, 'pause');
 });
@@ -209,4 +209,18 @@ test('tab.activate without tabs is invalid after the retry', async () => {
 test('prompt documents tab.activate and the no-match rule', () => {
   assert.match(SYSTEM_PROMPT, /tab\.activate: id/);
   assert.match(SYSTEM_PROMPT, /no tab matches/);
+});
+
+test('real Gemini client: request carries hostname-only tabs and an id arg in the schema', async () => {
+  const { createGemini } = await import('../../extension/llm/gemini.js');
+  let body;
+  const fetchImpl = async (url, init) => {
+    body = init.body;
+    return new Response(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: GOOD }] }, finishReason: 'STOP' }] })}\n\n`, { status: 200 });
+  };
+  const r = await runVoice({ text: 'open mail', tabs: TABS, provider: createGemini({ apiKey: 'fakefakefakefake1', model: 'm', fetchImpl }) });
+  assert.equal(r.ok, true);
+  assert.ok(body.includes('Open tabs:') && body.includes('mail.google.com'));
+  assert.ok(!body.includes('https://') && !body.includes('/mail/u/'));
+  assert.ok(JSON.parse(body).generationConfig.responseJsonSchema.properties.commands.items.properties.args.properties.id);
 });
