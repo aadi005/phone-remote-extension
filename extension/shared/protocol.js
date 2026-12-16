@@ -15,7 +15,9 @@ export const ERRORS = Object.freeze([
   'autoplay_blocked', 'unsupported', 'main_unavailable', 'rate_limited', 'not_skippable_yet',
   'needs_trusted',
 ]);
-export const MSG_TYPES = Object.freeze(['auth', 'proof', 'auth-ok', 'cmd', 'ack', 'state', 'ping', 'pong', 'bye', 'remember', 'remembered']);
+export const MSG_TYPES = Object.freeze(['auth', 'proof', 'auth-ok', 'cmd', 'ack', 'state', 'ping', 'pong', 'bye', 'remember', 'remembered', 'voice', 'voice-delta', 'voice-result']);
+export const MAX_VOICE_CHARS = 500;
+export const VOICE_ERRORS = Object.freeze(['bad_text', 'busy', 'rate_limited', 'no_key', 'provider_error', 'invalid_output', 'timeout']);
 export const SPECIAL_KEYS = Object.freeze([
   'Enter', 'Backspace', 'Delete', 'Tab', 'ShiftTab',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape',
@@ -132,6 +134,38 @@ export function decode(raw) {
       if (p.error !== undefined && !ERRORS.includes(p.error)) return fail('bad_payload');
       if (p.info !== undefined && typeof p.info !== 'string' && !isPlain(p.info)) return fail('bad_payload');
       break;
+    // Voice (docs/VOICE.md): phone text -> laptop; laptop streams the reply and reports what ran. Limits keep each under 4096 bytes.
+    case 'voice': {
+      if (out.id === undefined || typeof p.text !== 'string') return fail('bad_payload');
+      const text = p.text.trim();
+      if (text.length < 1 || text.length > MAX_VOICE_CHARS) return fail('bad_payload');
+      out.payload = { text };
+      break;
+    }
+    case 'voice-delta':
+      if (out.id === undefined || typeof p.text !== 'string' || p.text.length > 400 || (p.attempt !== 1 && p.attempt !== 2)) return fail('bad_payload');
+      out.payload = { text: p.text, attempt: p.attempt };
+      break;
+    case 'voice-result': {
+      if (out.id === undefined || typeof p.ok !== 'boolean') return fail('bad_payload');
+      if (p.reply !== undefined && (typeof p.reply !== 'string' || p.reply.length > 200)) return fail('bad_payload');
+      if (p.error !== undefined && !VOICE_ERRORS.includes(p.error)) return fail('bad_payload');
+      let ran;
+      if (p.ran !== undefined) {
+        if (!Array.isArray(p.ran) || p.ran.length > 5) return fail('bad_payload');
+        ran = [];
+        for (const r of p.ran) {
+          if (!isPlain(r) || typeof r.action !== 'string' || !Object.hasOwn(ACTIONS, r.action) || typeof r.ok !== 'boolean') return fail('bad_payload');
+          if (r.error !== undefined && !ERRORS.includes(r.error)) return fail('bad_payload');
+          ran.push(r.error === undefined ? { action: r.action, ok: r.ok } : { action: r.action, ok: r.ok, error: r.error });
+        }
+      }
+      out.payload = { ok: p.ok };
+      if (p.reply !== undefined) out.payload.reply = p.reply;
+      if (p.error !== undefined) out.payload.error = p.error;
+      if (ran !== undefined) out.payload.ran = ran;
+      break;
+    }
     // T17: phone asks the laptop to remember this pairing; the laptop confirms once it stored it. Labels are display names.
     case 'remember':
     case 'remembered':

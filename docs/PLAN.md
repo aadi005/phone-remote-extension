@@ -86,8 +86,8 @@ Facts the design relies on:
 ### 2.3 Messaging
 
 - **Offscreen ↔ SW:** a long-lived port. The offscreen document runs `chrome.runtime.connect({name:'offscreen'})`.
-  - Offscreen → SW: `{kind:'hello'}`, `{kind:'phase', phase, detail}`, `{kind:'cmd', id, action, args}`, `{kind:'heartbeat'}`, `{kind:'diag', candidates, selectedPair}`.
-  - SW → offscreen: `{kind:'init', room, k, config}`, `{kind:'ack', id, ok, error?}`, `{kind:'state', state}`, `{kind:'end'}`, `{kind:'resume'}`.
+  - Offscreen → SW: `{kind:'hello'}`, `{kind:'phase', phase, detail}`, `{kind:'cmd', id, action, args}`, `{kind:'heartbeat'}`, `{kind:'diag', candidates, selectedPair}`, `{kind:'voice', id, text}` (see `docs/VOICE.md`).
+  - SW → offscreen: `{kind:'init', room, k, config}`, `{kind:'ack', id, ok, error?}`, `{kind:'state', state}`, `{kind:'voice-delta', id, text, attempt}`, `{kind:'voice-result', id, ok, reply?, ran?, error?}`, `{kind:'end'}`, `{kind:'resume'}`.
   - If the SW restarts, the port disconnects. The offscreen document reconnects the port right away (retrying every 1 s) and sends `hello`. The SW re-sends `init`.
 - **Popup ↔ SW:**
   - `chrome.runtime.sendMessage({type:'getStatus'|'startSession'|'endSession'|'resumeSession'|'newQr'|'grantSite'|'grantAll'|'setDevOverrides'})`.
@@ -265,6 +265,9 @@ Rules that keep usage inside the limits:
 | `auth` / `proof` / `auth-ok` | both | see §3.3 |
 | `cmd` | phone → ext | `{action, args}` (has `id`) |
 | `ack` | ext → phone | `{ok, error?, info?}` (same `id`) |
+| `voice` | phone → ext | `{text}` 1..500 chars, trimmed (has `id`; 10 per minute) |
+| `voice-delta` | ext → phone | `{text ≤400, attempt 1\|2}` (same `id`) |
+| `voice-result` | ext → phone | `{ok, reply? ≤200, ran? ≤5 of {action, ok, error?}, error? ∈ bad_text, busy, rate_limited, no_key, provider_error, invalid_output, timeout}` |
 | `state` | ext → phone | see below |
 | `ping` / `pong` | both | `{}`, every 10 s; 3 missed pings = dead link |
 | `bye` | both | `{reason}` |

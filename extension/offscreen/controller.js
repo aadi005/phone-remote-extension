@@ -24,6 +24,7 @@ export function createController(deps) {
   let authed = false;
   let lastState = null;
   let limiter = null;
+  let voiceLimiter = null; // 10 voice requests per minute
   let missed = 0;
   const timers = { wait: null, connect: null, ice: null, ping: null, hb: null };
 
@@ -187,6 +188,7 @@ export function createController(deps) {
     stop('connect');
     closeSignaling(); // PLAN 1.2 step 10: signaling is no longer needed
     limiter = createRateLimiter();
+    voiceLimiter = createRateLimiter(10, 60000);
     missed = 0;
     setPhase('connected');
     if (lastState) pushState();
@@ -212,6 +214,9 @@ export function createController(deps) {
     if (type === 'cmd') {
       if (!allowed) host.send(encode('ack', { ok: false, error: 'rate_limited' }, id));
       else send({ kind: 'cmd', id, action: payload.action, args: payload.args });
+    } else if (type === 'voice') {
+      if (!allowed || !voiceLimiter.allow()) host.send(encode('voice-result', { ok: false, error: 'rate_limited' }, id));
+      else send({ kind: 'voice', id, text: payload.text });
     } else if (!allowed) {
       // drop
     } else if (type === 'ping') host.send(encode('pong', {}));
@@ -260,6 +265,16 @@ export function createController(deps) {
             if (m.error) p.error = m.error;
             if (m.info !== undefined) p.info = m.info;
             try { host.send(encode('ack', p, m.id)); } catch { host.send(encode('ack', { ok: !!m.ok }, m.id)); }
+          }
+          return;
+        case 'voice-delta':
+        case 'voice-result':
+          if (authed && host?.isOpen) {
+            const { kind, id, ...p } = m;
+            try { host.send(encode(kind, p, id)); } catch {
+              // oversize: a result still gets through without the long fields; a delta is dropped
+              if (kind === 'voice-result') try { host.send(encode(kind, { ok: !!p.ok, ...(p.error && { error: p.error }) }, id)); } catch { /* ignore */ }
+            }
           }
           return;
         case 'remembered': // SW stored the pairing: tell the phone it may keep its copy too
