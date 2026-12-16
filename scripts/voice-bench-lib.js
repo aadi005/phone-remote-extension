@@ -20,13 +20,10 @@ const sameArgs = (a, b, tol) => {
   ));
 };
 
-// Order-sensitive. expect = list of alternative command lists; any one matching is a hit.
+// Order-sensitive. expect = list of alternative command lists, already normalized; any one matching is a hit.
 export function matches(got, expect, tol) {
   const t = { ...DEFAULT_TOL, ...tol };
-  return expect.some((alt) => {
-    const want = normalize(alt);
-    return want.length === got.length && want.every((w, i) => w.action === got[i].action && sameArgs(w.args, got[i].args, t));
-  });
+  return expect.some((want) => want.length === got.length && want.every((w, i) => w.action === got[i].action && sameArgs(w.args, got[i].args, t)));
 }
 
 // Nearest-rank percentile of numbers (nulls ignored); null when there are none.
@@ -35,23 +32,24 @@ export function percentile(xs, p) {
   return s.length ? s[Math.max(0, Math.ceil((p / 100) * s.length) - 1)] : null;
 }
 
-// Paid-tier price of one run in USD; null when the model has no price. Free-tier models always use the price table.
+// Paid-tier price of one run in USD; null (unpriced) when the model has no price or the token counts are not numbers.
 function runCost(model, usage, useReported) {
   if (useReported && Number.isFinite(usage.costUsd)) return usage.costUsd;
   const p = PRICES[model];
-  return p ? (usage.inputTokens * p.inputPerM + usage.outputTokens * p.outputPerM) / 1e6 : null;
+  return p && Number.isFinite(usage.inputTokens) && Number.isFinite(usage.outputTokens) ? (usage.inputTokens * p.inputPerM + usage.outputTokens * p.outputPerM) / 1e6 : null;
 }
 
-// runs: [{model, taskId, result}] with result = runVoice output. Percentages use runs without provider errors.
+// runs: [{model, taskId, result}] with result = runVoice output. Provider errors and timeouts (errorKind
+// 'provider' | 'aborted') are counted in their own column and left out of the percentages and the latency figures.
 export function stats(runs, tasks) {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const byId = new Map(tasks.map((t) => [t.id, { ...t, expect: t.expect.map(normalize) }]));
   const models = {};
   for (const { model, taskId, result: r } of runs) {
     const s = (models[model] ??= { model, runs: 0, providerErrors: 0, success: 0, firstTry: 0, afterRetry: 0, first: [], total: [], cost: 0, unpriced: 0, failed: [] });
     s.runs++;
-    if (r.errorKind === 'provider') {
+    if (r.errorKind === 'provider' || r.errorKind === 'aborted') {
       s.providerErrors++;
-      s.failed.push(`${taskId} (provider error)`);
+      s.failed.push(`${taskId} (${r.errorKind === 'aborted' ? 'timeout' : 'provider error'})`);
     } else {
       const task = byId.get(taskId);
       if (!task) throw new Error(`unknown task id ${taskId}`);
@@ -60,10 +58,10 @@ export function stats(runs, tasks) {
       if (r.ok && r.attempts === 1) s.firstTry++;
       if (hit) s.success++;
       else s.failed.push(`${taskId} (${r.ok ? 'wrong commands' : r.errorKind ?? 'failed'})`);
-    }
-    if (r.timings) {
-      s.first.push(r.timings.firstTokenMs);
-      s.total.push(r.timings.totalMs);
+      if (r.timings) {
+        s.first.push(r.timings.firstTokenMs);
+        s.total.push(r.timings.totalMs);
+      }
     }
     const c = r.usage ? runCost(model, r.usage, !PRICES[model]?.freeTier) : null;
     if (c === null) s.unpriced++;
@@ -90,13 +88,14 @@ export function renderResults(runs, tasks, meta) {
   const rows = stats(runs, tasks);
   const out = [
     `Date: ${meta.date}  `, `Git sha: ${meta.sha}  `, `Tasks: ${tasks.length}`, '',
-    '| model | success % | valid JSON first try % | valid after retry % | provider errors | median / p90 first-token ms | median / p90 total ms | cost USD |',
+    '| model | success % | schema-valid first try % | schema-valid after retry % | provider errors | median / p90 first-token ms | median / p90 total ms | cost USD |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const r of rows) {
     const cost = r.freeTier ? `$0 (paid tier ${usd(r.costUsd)})` : usd(r.costUsd);
     out.push(`| ${r.model} | ${f(r.successPct, 1)} | ${f(r.firstTryPct, 1)} | ${f(r.afterRetryPct, 1)} | ${r.providerErrors} | ${pair(r.firstTokenMs)} | ${pair(r.totalMs)} | ${cost}${r.unpriced ? ` (${r.unpriced} runs unpriced)` : ''} |`);
   }
+  out.push('', 'Schema-valid = the reply passed validation (JSON, allowed actions, valid args), on the first attempt or on either attempt. Provider errors include timeouts and are excluded from every percentage and latency figure.');
   out.push('', '## Failed tasks', '');
   for (const r of rows) out.push(`- ${r.model}: ${r.failed.length ? r.failed.join(', ') : 'none'}`);
   return `${out.join('\n')}\n`;

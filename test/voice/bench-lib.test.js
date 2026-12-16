@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { normalize, matches, percentile, stats, renderResults } from '../../scripts/voice-bench-lib.js';
+import { normalize, matches as rawMatches, percentile, stats, renderResults } from '../../scripts/voice-bench-lib.js';
 import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
 
 const tasks = JSON.parse(readFileSync(new URL('./tasks.json', import.meta.url), 'utf8'));
@@ -30,6 +30,8 @@ test('normalize fills defaults and rejects invalid commands', () => {
   assert.throws(() => normalize([{ action: 'tab.close' }]), /invalid command/);
 });
 
+const matches = (got, expect, tol) => rawMatches(got, expect.map(normalize), tol);
+
 test('matches: order, tolerance, alternatives, empty', () => {
   const seek = (s) => ({ action: 'media.seekBy', args: { seconds: s } });
   const vol = (v) => ({ action: 'media.volumeSet', args: { value: v } });
@@ -44,6 +46,12 @@ test('matches: order, tolerance, alternatives, empty', () => {
   assert.ok(!matches([vol(0.5)], [[vol(0.5), { action: 'media.fullscreen' }]]));
   assert.ok(matches([{ action: 'media.pause', args: {} }], [[{ action: 'media.toggle' }], [{ action: 'media.pause' }]]));
   assert.ok(matches([], [[]]));
+  const down = tasks.find((t) => t.id === 'amb-down-a-bit');
+  const dv = (d) => [{ action: 'media.volumeBy', args: { delta: d } }];
+  for (const d of [-0.1, -0.12, -0.2]) assert.ok(matches(dv(d), down.expect, down.tol), String(d));
+  for (const d of [0, 0.1, -0.5]) assert.ok(!matches(dv(d), down.expect, down.tol), String(d));
+  const fast = tasks.find((t) => t.id === 'amb-speed-up');
+  assert.ok(matches([{ action: 'media.rateSet', args: { rate: 1.5 } }], fast.expect));
   assert.ok(!matches([seek(1)], [[]]));
   assert.ok(!matches([], [[seek(1)]]));
 });
@@ -63,15 +71,17 @@ const fake = [
   { model: 'gemini-3.8-flash', taskId: 'simple-back30', result: good('simple-back30', { attempts: 2, timings: { firstTokenMs: 300, totalMs: 900 } }) },
   { model: 'gemini-3.8-flash', taskId: 'simple-bottom', result: { ok: false, attempts: 2, commands: [], errorKind: 'invalid', usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: null, totalMs: 50 } } },
   { model: 'gemini-3.8-flash', taskId: 'none-pizza', result: good('simple-pause') },
-  { model: 'gemini-3.8-flash', taskId: 'simple-next-tab', result: { ok: false, attempts: 1, commands: [], errorKind: 'provider', error: 'HTTP 429', usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: null, totalMs: 10 } } },
+  { model: 'gemini-3.8-flash', taskId: 'simple-next-tab', result: { ok: false, attempts: 1, commands: [], errorKind: 'provider', error: 'HTTP 429', usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: 5000, totalMs: 6000 } } },
+  { model: 'gemini-3.8-flash', taskId: 'simple-zoom150', result: { ok: false, attempts: 1, commands: [], errorKind: 'aborted', error: 'aborted', usage: { inputTokens: 0, outputTokens: 0 }, timings: { firstTokenMs: 125000, totalMs: 130000 } } },
   { model: 'deepseek/deepseek-v4.1-flash-1017', taskId: 'simple-pause', result: good('simple-pause', { usage: { inputTokens: 1, outputTokens: 1, costUsd: 0.002 } }) },
   { model: 'unpriced/model', taskId: 'simple-pause', result: good('simple-pause') },
+  { model: 'unpriced/model', taskId: 'simple-back30', result: good('simple-back30', { usage: {} }) },
 ];
 
 test('stats: provider errors counted separately, percentages, cost', () => {
   const [g, d, u] = stats(fake, tasks);
-  assert.equal(g.runs, 5);
-  assert.equal(g.providerErrors, 1);
+  assert.equal(g.runs, 6);
+  assert.equal(g.providerErrors, 2); // provider error + timeout
   assert.equal(g.successPct, 50); // 2 of 4 non-provider runs
   assert.equal(g.firstTryPct, 50);
   assert.equal(g.afterRetryPct, 75);
@@ -80,18 +90,28 @@ test('stats: provider errors counted separately, percentages, cost', () => {
   assert.ok(g.freeTier);
   assert.ok(Math.abs(g.costUsd - (3 * (1000 * 0.75 + 100 * 3.75)) / 1e6) < 1e-12);
   assert.equal(d.costUsd, 0.002); // reported cost wins
-  assert.equal(u.unpriced, 1);
-  assert.deepEqual(g.failed, ['simple-bottom (invalid)', 'none-pizza (wrong commands)', 'simple-next-tab (provider error)']);
+  assert.equal(u.unpriced, 2); // no price, and usage {} must not give NaN
+  assert.equal(u.costUsd, 0);
+  assert.ok(Number.isFinite(g.costUsd));
+  assert.deepEqual(g.failed, ['simple-bottom (invalid)', 'none-pizza (wrong commands)', 'simple-next-tab (provider error)', 'simple-zoom150 (timeout)']);
   assert.throws(() => stats([{ model: 'm', taskId: 'nope', result: good('simple-pause') }], tasks), /unknown task id/);
 });
 
 test('renderResults: table, failed tasks, meta', () => {
   const md = renderResults(fake, tasks, { date: '2026-12-16', sha: 'abc1234' });
   assert.match(md, /^Date: 2026-12-16 {2}\nGit sha: abc1234 {2}\nTasks: 25\n/);
-  assert.match(md, /\| model \| success % \| valid JSON first try % \| valid after retry % \| provider errors \| median \/ p90 first-token ms \| median \/ p90 total ms \| cost USD \|/);
-  assert.match(md, /\| gemini-3.8-flash \| 50.0 \| 50.0 \| 75.0 \| 1 \| 100 \/ 300 \| 200 \/ 900 \| \$0 \(paid tier \$0\.0\d+\) \|/);
+  assert.match(md, /\| model \| success % \| schema-valid first try % \| schema-valid after retry % \| provider errors \| median \/ p90 first-token ms \| median \/ p90 total ms \| cost USD \|/);
+  assert.match(md, /\| gemini-3.8-flash \| 50.0 \| 50.0 \| 75.0 \| 2 \| 100 \/ 300 \| 200 \/ 900 \| \$0 \(paid tier \$0\.0\d+\) \|/);
   assert.match(md, /\| deepseek\/deepseek-v4.1-flash-1017 \| 100.0 \| 100.0 \| 100.0 \| 0 \| 100 \/ 100 \| 200 \/ 200 \| \$0.0020 \|/);
-  assert.match(md, /\(1 runs unpriced\)/);
-  assert.match(md, /## Failed tasks\n\n- gemini-3.8-flash: simple-bottom \(invalid\), none-pizza \(wrong commands\), simple-next-tab \(provider error\)\n/);
+  assert.match(md, /\(2 runs unpriced\)/);
+  assert.match(md, /## Failed tasks\n\n- gemini-3.8-flash: simple-bottom \(invalid\), none-pizza \(wrong commands\), simple-next-tab \(provider error\), simple-zoom150 \(timeout\)\n/);
   assert.match(md, /- deepseek\/deepseek-v4.1-flash-1017: none\n/);
+});
+
+test('renderResults: definitions note, and zero runs gives an empty table', () => {
+  assert.match(renderResults(fake, tasks, { date: 'd', sha: 's' }), /Schema-valid = .*Provider errors include timeouts and are excluded from every percentage and latency figure\./);
+  assert.deepEqual(stats([], tasks), []);
+  const md = renderResults([], tasks, { date: 'd', sha: 's' });
+  assert.match(md, /\| --- \|.*\n\nSchema-valid/);
+  assert.match(md, /## Failed tasks\n\n$/);
 });
