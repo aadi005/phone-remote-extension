@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { actionLabel, resultModel, resultError } from '../../phone/voice-logic.js';
-import { ACTIONS } from '../../shared/protocol.js';
+import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
 
 test('actionLabel: known actions get a short label, unknown names pass through', () => {
   assert.equal(actionLabel('media.seekBy'), 'Skip');
@@ -11,10 +11,8 @@ test('actionLabel: known actions get a short label, unknown names pass through',
 });
 
 test('every voice-runnable action has a label different from its raw name', () => {
-  for (const a of Object.keys(ACTIONS)) {
-    if (['tab.list', 'tab.activate', 'scroll.by', 'scroll.fling'].includes(a)) continue;
-    assert.notEqual(actionLabel(a), a, a);
-  }
+  for (const a of VOICE_ACTIONS) assert.notEqual(actionLabel(a), a, a);
+  assert.equal(actionLabel('tab.activate'), 'Switch tab');
 });
 
 test('resultModel: ok result lists ran commands, no error', () => {

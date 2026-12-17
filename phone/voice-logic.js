@@ -65,7 +65,7 @@ const LABELS = Object.freeze({
   'media.volumeSet': 'Set volume', 'media.volumeBy': 'Change volume', 'media.muteToggle': 'Mute', 'media.rateBy': 'Change speed',
   'media.rateSet': 'Set speed', 'media.skipAd': 'Skip ad', 'media.next': 'Next', 'media.prev': 'Previous',
   'media.fullscreen': 'Fullscreen', 'scroll.stop': 'Stop scroll', 'scroll.page': 'Scroll page', 'key.text': 'Type text',
-  'key.special': 'Press key', 'tab.next': 'Next tab', 'tab.prev': 'Previous tab', 'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out',
+  'key.special': 'Press key', 'tab.next': 'Next tab', 'tab.prev': 'Previous tab', 'tab.activate': 'Switch tab', 'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out',
   'zoom.reset': 'Reset zoom', 'zoom.set': 'Set zoom',
 });
 
