@@ -66,7 +66,7 @@ the local limit. Rate limit: the existing per-message limiter plus at most 10 vo
 ## Benchmark
 
 `scripts/voice-bench.js` runs the same core code in Node (keys from a gitignored `.env`) over
-`test/voice/tasks.json`: about 25 utterances with the expected commands (simple, multi-step, numbers in words,
+`test/voice/tasks.json`: 29 utterances with the expected commands (simple, multi-step, numbers in words,
 ambiguous, and nonsense that should give no commands). Per model it records:
 - success: the final commands equal the expected ones (order-sensitive, numbers within a small tolerance)
 - valid JSON on the first attempt, and after the retry
@@ -115,6 +115,9 @@ The mic uses WebKit's `SpeechRecognition` (Safari, and Brave on iOS, which is We
   ended or errored, the English retry (unsupported phone language) starts only after the first one's `end`, it
   keeps the last non-empty words, and Stop finishes once with what was heard after 2.5 s even if iOS never sends
   `end`.
+
+The Voice tab shows a small mic log line (version, tap counter `n=`, language, event names and timings in ms) for diagnosis: screenshot
+it after a failed tap. It never contains what was said, only lengths.
 
 If the mic still fails:
 1. Wait a second and tap again, or tap the text box and use the keyboard's dictation key (the keyboard mic).

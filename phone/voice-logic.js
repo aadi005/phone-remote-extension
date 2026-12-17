@@ -65,7 +65,7 @@ const LABELS = Object.freeze({
   'media.volumeSet': 'Set volume', 'media.volumeBy': 'Change volume', 'media.muteToggle': 'Mute', 'media.rateBy': 'Change speed',
   'media.rateSet': 'Set speed', 'media.skipAd': 'Skip ad', 'media.next': 'Next', 'media.prev': 'Previous',
   'media.fullscreen': 'Fullscreen', 'scroll.stop': 'Stop scroll', 'scroll.page': 'Scroll page', 'key.text': 'Type text',
-  'key.special': 'Press key', 'tab.next': 'Next tab', 'tab.prev': 'Previous tab', 'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out',
+  'key.special': 'Press key', 'tab.next': 'Next tab', 'tab.prev': 'Previous tab', 'tab.activate': 'Switch tab', 'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out',
   'zoom.reset': 'Reset zoom', 'zoom.set': 'Set zoom',
 });
 
@@ -171,5 +171,29 @@ export function createMicGate({ settleMs = MIC_SETTLE_MS, closeMs = MIC_CLOSE_MS
     started() { phase = 'live'; return ++token; },
     closing(tok, now) { if (tok === token && phase === 'live') { phase = 'closing'; at = now; } },
     ended(tok, now) { if (tok === token && phase !== 'idle') { phase = 'idle'; at = now; } },
+  };
+}
+
+// Diagnostic mic log (shown on the Voice tab so a failed tap can be screenshotted). Event names and timings only,
+// never what was said. start(now, info) resets; add(name, now, detail) records at now - t0 ms; max entries, then one '…'.
+export const MIC_LOG_VERSION = 'v7';
+const clean = (v) => String(v).replace(/[^a-zA-Z0-9 _.=:-]/g, '').slice(0, 40);
+export function createMicLog({ max = 24 } = {}) {
+  let t0 = null;
+  let info = '';
+  let items = [];
+  let cut = false;
+  return {
+    start(now, i = '') { t0 = now; info = clean(i); items = []; cut = false; },
+    add(name, now, detail) {
+      if (t0 === null) return;
+      if (items.length >= max) { cut = true; return; }
+      const ms = Number.isFinite(now) && Number.isFinite(t0) ? Math.round(now - t0) : '?';
+      items.push(`${clean(name)}${detail === undefined ? '' : `:${clean(detail)}`} ${ms}`);
+    },
+    get text() {
+      if (t0 === null) return '';
+      return ['mic ' + MIC_LOG_VERSION, info, ...items, ...(cut ? ['…'] : [])].filter(Boolean).join(' · ');
+    },
   };
 }
