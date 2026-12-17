@@ -7,6 +7,8 @@ handshake.
 
 There is no Chrome Web Store release. You load the extension unpacked from this repository.
 
+**Demo video:** [Phone Remote: control your Chrome tab by voice](https://youtu.be/U1VGstPinVw) (1:43)
+
 ## Layout
 
 | Path | What |
