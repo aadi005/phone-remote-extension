@@ -44,8 +44,9 @@ Every check runs locally before pushing.
 - Never commit credentials, API keys, tokens, `.env` files or private keys (`*.pem`). A committed secret is
   leaked: revoke and rotate it, then remove it from history.
 - Vendored third-party code must keep its license file, with its source and version noted. Only copy code
-  whose license is compatible with MIT.
+  whose license allows it to be included in this project.
 
 ## License
 
-By contributing you agree that your contributions are licensed under the [MIT License](LICENSE).
+This project is not open source (see the License section of the README). By contributing you agree that the
+owner may use, modify and distribute your contributions as part of the project.

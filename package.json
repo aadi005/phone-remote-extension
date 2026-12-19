@@ -2,6 +2,7 @@
   "name": "phone-remote-extension",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Chrome MV3 extension that turns a phone into a remote for the current tab (WebRTC P2P).",
   "engines": {
