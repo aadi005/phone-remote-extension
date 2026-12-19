@@ -93,4 +93,7 @@ npm run deploy:web      # phone page (phone/)
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 aadi005. All rights reserved.
+
+This repository is public so the code can be read and reviewed. It is not open source: no license is granted
+to use, copy, modify or distribute it. Third-party code under `extension/vendor/` keeps its own license.

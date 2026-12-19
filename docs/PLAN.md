@@ -2,7 +2,7 @@
 
 A Manifest V3 Chrome extension that turns your phone into a remote for the current browser tab: media controls, a scroll pad and a keyboard. You click the extension, scan a QR code, and the phone opens an HTTPS web page. That page connects **peer to peer** to the extension with **WebRTC**. Users install nothing besides the extension.
 
-- **Repo:** github.com/aadi005/phone-remote-extension (public, MIT)
+- **Repo:** github.com/aadi005/phone-remote-extension (public, all rights reserved)
 - **Stack:** vanilla JS, MV3, no bundler. `wrangler` is used only to run and deploy the Cloudflare parts. Node 22+ for local tests.
 - **Hosting (free only):** Cloudflare Pages for the phone page and privacy policy. A Cloudflare Worker plus a Durable Object (SQLite-backed, free plan) for signaling.
 - **Never use GitHub Actions.** Deploy with `wrangler` from the laptop. Run all checks locally (`npm run check`). Do not connect Pages to Git for builds; use direct upload.
