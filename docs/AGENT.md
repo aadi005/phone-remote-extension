@@ -144,7 +144,7 @@ After 1.5 s with no change, unless the click opened a modal, the worker checks t
 (read by the content script, never the model) with `tabs.update`; this also makes a history entry `back` will not skip.
 The final reply ends with the run's real page: ` (Now on: <title> — <host/path>)`.
 A result with a page change also has `items` (up to 25 in view, uncovered, labelled: `{id, role, label, region}`),
-usable from the next model turn.
+usable from the next model turn. Its scan waits for 300 ms without added, removed or text nodes and for the tab's URL and title (2 s cap).
 
 Error strings (exact, built in `tools.js`):
 - `Unknown tool "X". Use one of: list_clickables, find_clickable, list_results, move_selector, click_selected, type_text, navigate.`
@@ -213,7 +213,8 @@ Error strings (exact, built in `tools.js`):
 - A malformed (nameless) call is not echoed back and counts as invalid. Calls over a limit are "skipped".
 - `handleAgent` stays on the goal's tab: no click or type while it is in the background
   (a tab the user switched to is never followed, only one the agent's own press opened); closing it gives `stopped`.
-- **Fallback** (Voice's `overloaded()`): on 429/503/overload wait 1.5 s and retry once; then switch to the other
+- **Fallback:** on 429/503/overload (Voice's `overloaded()`) wait 1.5 s and retry once. After that, and at once on any
+  other provider failure (401/403, 402, 5xx, network, chat timeout, unusable reply), switch to the other
   provider for the rest of the run if its key is saved; the reply starts with "(via DeepSeek)"/"(via Gemini)".
 - **Goal message:** `Goal`, `Page: <title> (<host><path>)`, `Selected: c17 link "…" | none`, `Earlier on this tab:
   <last 3 goals → replies>`. Per-tab memory is a Map in the SW, cleared on `tabs.onRemoved`.

@@ -405,7 +405,19 @@
     if (!left && isSearch(el)) closeSuggestions(el); // an open suggestion list would cover the results
     return ok({ ...brief(el), submitted: true });
   }
+  // After an in-page navigation old items linger: wait for 300 ms without DOM changes and the tab's URL and title (2 s cap).
+  const quiet = ({ url, title }) => new Promise((done) => {
+    let last = Date.now();
+    const end = last + 2000, seen = new g.MutationObserver(() => { last = Date.now(); });
+    seen.observe(g.document, { subtree: true, childList: true, characterData: true });
+    (function check() {
+      const now = Date.now();
+      if (now < end && (now - last < 300 || g.location.href !== url || g.document.title !== title)) setTimeout(check, 50);
+      else { seen.disconnect(); done(); }
+    })();
+  });
   function handle(action, args) {
+    if (action === 'point.scan' && args?.settle) return quiet(args.settle).then(() => handle(action, {}));
     if (action === 'point.show') return show();
     if (action === 'point.move') return Object.hasOwn(DIRS, args.dir) ? move(args.dir) : fail('bad_dir');
     if (action === 'point.clear') { selected = null; hideRing(); return ok(); }

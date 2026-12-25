@@ -163,10 +163,12 @@ test('navigate: validated, settles, old ids are refused even on the same URL', a
 test('a page change returns the new items (no href, none covered or off screen, 25 at most); ids work from the next turn', async () => {
   const many = [item('c1', 'Hidden', { covered: true }), item('c2', 'Below', { inView: false }), item('c3', ''),
     ...Array.from({ length: 30 }, (_, i) => item(`c${i + 4}`, `Row ${i}`))];
-  const p = page(many, { on: { 'point.click': (_, q) => { q.url = 'https://shop.test/next'; return { ok: true, info: {} }; } } });
+  const p = page(many, { on: { 'point.click': (_, q) => { q.url = 'https://shop.test/next'; return { ok: true, info: {} }; },
+    'point.scan': (a, q) => { q.settled = a.settle; return { ok: true, info: { items: many } }; } } });
   p.ctx.turn = 1;
   const r = await p.run('click_selected', { id: 'c4' });
   assert.equal(r.items.length, 25);
+  assert.deepEqual(p.settled, { url: 'https://shop.test/next', title: 'shop.test/s?k=secretquery' });
   assert.deepEqual(r.items[0], { id: 'c4', role: 'link', label: 'Row 0', region: 'main' });
   assert.doesNotMatch(JSON.stringify(r), /secret|href|Hidden|Below/);
   assert.match(await error(p, 'click_selected', { id: 'c5' }), /^The page changed/); // planned on the old page

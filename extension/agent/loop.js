@@ -32,7 +32,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
   const fail = (error) => finish(false, '', error);
 
   let at = 0, llmCalls = 0, toolCalls = 0, bad = 0;
-  // One model turn. On overload: wait, retry once, then use the other provider for the rest of the run.
+  // One model turn. On overload: wait, retry once. Any provider failure: use the other provider for the rest of the run.
   async function turn(messages) {
     let retried = false;
     for (;;) {
@@ -41,8 +41,8 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
       try {
         return await live(() => providers[at].chat({ messages: [...messages], tools, system, signal: AbortSignal.any([run.signal, AbortSignal.timeout(LIMITS.chatMs)]) }));
       } catch (e) {
-        if (run.signal.aborted || !overloaded(String(e?.message ?? e))) throw e;
-        if (!retried) {
+        if (run.signal.aborted) throw e;
+        if (!retried && overloaded(String(e?.message ?? e))) {
           retried = true;
           let wait;
           try { await live(() => new Promise((r) => { wait = timers.setTimeout(r, LIMITS.retryMs); })); } finally { timers.clearTimeout(wait); }

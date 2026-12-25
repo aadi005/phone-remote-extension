@@ -66,6 +66,7 @@ function env(nodes, { top = true } = {}) {
     innerWidth: 1000, innerHeight: 800, scrollX: 0, scrollY: 0, location: { href: 'https://x.test/' },
     getComputedStyle: (e) => ({ position: e.attrs.position || 'static' }), scrollTo({ top: y }) { ctx.scrollY = y; },
     addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout,
+    MutationObserver: class { constructor(f) { ctx.mutate = f; } observe() {} disconnect() {} },
     Event: Ev, KeyboardEvent: Ev, PointerEvent: Ev, MouseEvent: Ev, InputEvent: Ev, scrollBy({ top: y }) { ctx.scrollY += y; },
   };
   Object.assign(ctx, { globalThis: ctx, self: ctx, top: top ? ctx : {} });
@@ -76,6 +77,14 @@ function env(nodes, { top = true } = {}) {
   const scan = async () => (await run('point.scan')).info, idOf = async (name) => (await scan()).items.find((i) => i.label === name).id;
   return { ctx, run, scan, idOf };
 }
+test('scan after a navigation waits for a quiet DOM with the tab title and URL, at most 2 s', async () => {
+  const e = env([btn('Old', 0)]), t0 = Date.now(), settle = { url: 'https://x.test/', title: 'New' };
+  setTimeout(() => { e.ctx.document.title = 'New'; e.ctx.mutate(); }, 100);
+  await e.run('point.scan', { settle });
+  assert.ok(Date.now() - t0 >= 390 && Date.now() - t0 < 1500);
+  assert.equal((await e.run('point.scan', { settle: { ...settle, title: 'Never' } })).ok, true); // capped
+  assert.ok(Date.now() - t0 >= 2300);
+});
 test('subframes register nothing', async () => {
   const { ctx, run } = env([], { top: false });
   assert.equal(ctx.PR.point, undefined);

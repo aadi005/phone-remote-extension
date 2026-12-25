@@ -269,17 +269,18 @@ test('the URL is checked again before an ignored link is opened', async () => {
   assert.deepEqual([moved, went], [true, []]);
 });
 
-test('DeepSeek first whatever Voice uses, Gemini on overload or without its key; the saved model stays with its provider', async () => {
+test('DeepSeek first whatever Voice uses, Gemini on any failure or without its key; the saved model stays with its provider', async () => {
   const both = { geminiKey: PLANTED, openrouterKey: OTHER }, ds = 'deepseek/deepseek-v4.1-flash-1017', gm = 'gemini-3.5-flash-lite';
-  const busy = () => { throw new Error('HTTP 503 overloaded'); };
+  const failed = [['openrouter', ds], ['gemini', gm]];
   for (const [voice, down, asked, reply] of [
-    [{ provider: 'gemini', ...both, model: 'my-model' }, false, [['openrouter', ds]], /^ok /],
-    [{ provider: 'openrouter', ...both, model: 'my-model' }, false, [['openrouter', 'my-model']], /^ok /],
-    [{ provider: 'gemini', ...both, model: 'my-model' }, true, [['openrouter', ds], ['openrouter', ds], ['gemini', 'my-model']], /^\(via Gemini\) ok /],
-    [{ provider: 'openrouter', geminiKey: PLANTED, model: 'my-model' }, false, [['gemini', gm]], /^ok /],
+    [{ provider: 'gemini', ...both, model: 'my-model' }, null, [['openrouter', ds]], /^ok /],
+    [{ provider: 'openrouter', ...both, model: 'my-model' }, null, [['openrouter', 'my-model']], /^ok /],
+    [{ provider: 'gemini', ...both, model: 'my-model' }, 'HTTP 503 overloaded', [['openrouter', ds], ['openrouter', ds], ['gemini', 'my-model']], /^\(via Gemini\) ok /],
+    ...['HTTP 401', 'HTTP 402 no credits', 'HTTP 403', 'HTTP 500', 'fetch failed'].map((e) => [{ provider: 'gemini', ...both }, e, failed, /^\(via Gemini\) ok /]),
+    [{ provider: 'openrouter', geminiKey: PLANTED, model: 'my-model' }, null, [['gemini', gm]], /^ok /],
   ]) {
     const w = world({ voice }), got = [];
-    const chat = Object.fromEntries(['openrouter', 'gemini'].map((n) => [n, async (req) => { got.push([n, req.model]); if (down && n === 'openrouter') busy(); return say('ok'); }]));
+    const chat = Object.fromEntries(['openrouter', 'gemini'].map((n) => [n, async (req) => { got.push([n, req.model]); if (down && n === 'openrouter') throw new Error(down); return say('ok'); }]));
     const { result } = await w.run([], 'go', { chat, timers: { setTimeout: (f, ms) => setTimeout(f, ms === 1500 ? 0 : ms), clearTimeout } });
     assert.deepEqual(got, asked);
     assert.match(result.reply, reply);

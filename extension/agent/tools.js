@@ -96,9 +96,10 @@ function unwrap(ctx, r, args = {}) {
   stop(CHANGED); // no reply: the page went away under the command
 }
 
-async function scan(ctx) {
-  ctx.scanUrl = (await ctx.tabs.get(ctx.tabId)).url; // ids belong to this page
-  const info = await send(ctx, 'point.scan');
+async function scan(ctx, fresh) {
+  const { url, title } = await ctx.tabs.get(ctx.tabId);
+  ctx.scanUrl = url; // ids belong to this page
+  const info = await send(ctx, 'point.scan', fresh ? { settle: { url, title } } : {});
   for (const it of info.items) if (it.covered) it.inView = false; // behind a drawer, popup or bar: not on screen to the user
   const nums = info.items.map((it) => Number(it.id.slice(1)));
   ctx.labels = new Map(info.items.map((it) => [it.id, quoted(it.label)]));
@@ -110,7 +111,7 @@ async function scan(ctx) {
 async function snapshot(ctx) {
   ctx.changedTurn = ctx.turn; // calls still queued in this turn were planned on the old page
   try {
-    const { items } = await scan(ctx); // covered items are no longer inView
+    const { items } = await scan(ctx, true); // covered items are no longer inView
     return { items: items.filter((it) => it.inView && it.label).slice(0, SNAPSHOT).map(({ id, role, label, region }) => ({ id, role, label: scrub(label), region })) };
   } catch {
     ctx.scanUrl = null;
