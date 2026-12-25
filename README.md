@@ -82,8 +82,13 @@ panel. Risky clicks (buy, delete, send, ...) wait for your Confirm. Design: [doc
 | search repositories for webrtc and open the 2nd result | GitHub | `find_clickable`, `list_clickables`, `click_selected`, `find_clickable`, `type_text`, `list_results`, `click_selected` | [06](logs/agent-runs/06-github-search-webrtc.md) |
 | search for an electric kettle, open the first result and buy it (buy declined) | Amazon.in | `find_clickable`, `type_text`, `list_results`, `click_selected`, `find_clickable`, `click_selected` | [07](logs/agent-runs/07-amazon-search-kettle.md) |
 
+**Model comparison** (10 goals × 2 passes, scored by where the tab ends up):
+DeepSeek V4.1 Flash 15/20 (median 10.0 s per goal, $0.056 for all 20 runs), Gemini 3.1 Flash-Lite 11/20 (median 25.7 s,
+free tier, 6 runs lost to timeouts and rate limits). Details, failures and how to re-run: [docs/AGENT-RESULTS.md](docs/AGENT-RESULTS.md).
+
 Known limits:
 
+- GitHub's header search opens a dialog that neither model handled reliably ([AGENT-RESULTS](docs/AGENT-RESULTS.md)).
 - A popup that is positioned absolutely (not fixed or sticky) is only partly detected as covering items
   ([docs/AGENT.md](docs/AGENT.md)).
 - YouTube mixes Shorts into search results, so "the 3rd video" can open a Short
