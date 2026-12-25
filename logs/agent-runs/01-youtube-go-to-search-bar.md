@@ -11,9 +11,9 @@ go to the search bar
 
 - Provider: Gemini
 - Model: gemini-3.5-flash-lite
-- Started: 2026-12-25T11:22:52.160Z
-- Total time: 11.6 s
-- Tokens: 3541 in, 151 out
+- Started: 2026-12-25T11:46:43.130Z
+- Total time: 9.8 s
+- Tokens: 3508 in, 107 out
 - Steps: 7
 
 ## 1. Model
@@ -24,8 +24,8 @@ go to the search bar
 
 ```json
 {
-  "role": "textbox",
-  "query": "Search"
+  "query": "Search",
+  "role": "textbox"
 }
 ```
 
@@ -36,12 +36,12 @@ go to the search bar
   "ok": true,
   "matches": [
     {
-      "id": "c4",
+      "id": "c2",
       "role": "combobox",
-      "label": "Search",
+      "label": "search_query",
       "region": "nav",
       "in_view": true,
-      "score": 180
+      "score": 150
     }
   ]
 }
@@ -55,7 +55,7 @@ go to the search bar
 
 ```json
 {
-  "id": "c4"
+  "id": "c2"
 }
 ```
 
@@ -65,8 +65,8 @@ go to the search bar
 {
   "ok": true,
   "selected": {
-    "id": "c4",
-    "label": "Search",
+    "id": "c2",
+    "label": "search_query",
     "role": "combobox"
   },
   "scrolled": false
