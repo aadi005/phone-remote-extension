@@ -7,6 +7,7 @@ export const EXAMPLES = Object.freeze([
   { input: 'pause', output: out('Paused.', [cmd('media.pause')]) },
   { input: 'go back 30 seconds', output: out('Back 30 seconds.', [cmd('media.seekBy', { seconds: -30 })]) },
   { input: 'volume to half and fullscreen', output: out('Volume 50 percent, fullscreen.', [cmd('media.volumeSet', { value: 0.5 }), cmd('media.fullscreen')]) },
+  { input: 'go back', output: out('Going back.', [cmd('nav.back')]) },
   { input: 'scroll to the bottom', output: out('Scrolling to the bottom.', [cmd('scroll.page', { to: 'bottom' })]) },
   { input: 'zoom in to 150 percent', output: out('Zoom 150 percent.', [cmd('zoom.set', { factor: 1.5 })]) },
   { input: 'open the docs tab\n\nOpen tabs:\n[406] "Inbox" · mail.google.com\n[407] "Docs - Plan" · docs.google.com', output: out('Switching to Docs.', [cmd('tab.activate', { id: 407 })]) },
@@ -29,6 +30,7 @@ key.text: text (1..1000 chars, typed into the focused field)
 key.special: key (one of Enter, Backspace, Delete, Tab, ShiftTab, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Escape), count (integer 1..50, null = 1)
 tab.next, tab.prev: switch tab
 tab.activate: id (integer, only an id from the "Open tabs" list of this request)
+nav.back, nav.forward, nav.reload: browser back, forward, reload the page; no args
 zoom.in, zoom.out, zoom.reset: page zoom
 zoom.set: factor (0.25..5, 1 = 100 percent)
 

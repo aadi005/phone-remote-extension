@@ -409,3 +409,16 @@ test('agent-step / agent-result: only DataChannel fields, cut text, 64-step cap,
   assert.deepEqual(result({ ok: true, reply: 'é'.repeat(5000), steps: 1 }), fallback);
   assert.deepEqual(result({ ok: false, steps: 1, error: 'secret text' }), fallback);
 });
+
+test('a cmd with an unknown action is acked unknown_action; other bad messages stay silent', async () => {
+  const h = harness();
+  await toConnected(h);
+  h.host().sent.length = 0;
+  const cmd = (o) => h.host().o.onMessage(JSON.stringify({ v: 1, type: 'cmd', id: '7', payload: { action: 'future.thing' }, ...o }));
+  for (const o of [{ id: undefined }, { id: 7 }, { id: 'x'.repeat(65) }, { type: 'nope' }, { v: 2 }, { payload: { action: 'nav.back', args: 5 } }]) cmd(o);
+  assert.equal(h.host().sent.length, 0);
+  cmd({});
+  const { msg } = decode(h.host().sent.at(-1));
+  assert.deepEqual([msg.type, msg.id, msg.payload], ['ack', '7', { ok: false, error: 'unknown_action' }]);
+  assert.ok(!h.sent.some((m) => m.kind === 'cmd'));
+});

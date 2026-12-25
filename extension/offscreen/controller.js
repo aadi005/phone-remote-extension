@@ -208,7 +208,11 @@ export function createController(deps) {
     missed = 0;
     const allowed = limiter.allow();
     const d = decode(raw);
-    if (!d.ok) return;
+    if (!d.ok) {
+      // unknown_action only comes from a 'cmd' whose envelope and id already passed: a phone newer than this extension.
+      if (d.error === 'unknown_action' && allowed) host.send(encode('ack', { ok: false, error: 'unknown_action' }, JSON.parse(raw).id));
+      return;
+    }
     const { type, id, payload } = d.msg;
     if (type === 'cmd') {
       if (!allowed) host.send(encode('ack', { ok: false, error: 'rate_limited' }, id));

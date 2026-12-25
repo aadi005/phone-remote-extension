@@ -13,8 +13,8 @@ test('exports and constants', () => {
   assert.equal(PROTOCOL_VERSION, 1);
   assert.equal(MAX_MSG_BYTES, 4096);
   assert.deepEqual([...RATE_STEPS], [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]);
-  assert.equal(ERRORS.length, 10);
-  assert.equal(Object.keys(ACTIONS).length, 32);
+  assert.equal(ERRORS.length, 11);
+  assert.equal(Object.keys(ACTIONS).length, 35);
 });
 
 test('encode/decode round trips for every type', () => {
@@ -238,4 +238,11 @@ test('agent messages: limits, enums, ids and extras (docs/AGENT.md 3.1)', async 
   for (const type of ['agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']) {
     assert.equal(P.decode(P.encode(type, { text: 'a', ok: true, n: 1, kind: 'final', steps: 1 })).ok, false, `${type} without id`);
   }
+});
+
+test('nav.* take no args; unknown_action is an ack error', () => {
+  for (const action of ['nav.back', 'nav.forward', 'nav.reload']) {
+    assert.deepEqual(decode(encode('cmd', { action, args: { x: 1 } }, '1')).msg.payload, { action, args: {} });
+  }
+  assert.equal(decode(encode('ack', { ok: false, error: 'unknown_action' }, '1')).ok, true);
 });

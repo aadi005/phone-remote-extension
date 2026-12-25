@@ -7,7 +7,7 @@ export const VOICE_ACTIONS = Object.freeze([
   'media.toggle', 'media.play', 'media.pause', 'media.seekBy', 'media.seekTo', 'media.volumeSet',
   'media.volumeBy', 'media.muteToggle', 'media.rateBy', 'media.rateSet', 'media.skipAd', 'media.next',
   'media.prev', 'media.fullscreen', 'scroll.stop', 'scroll.page', 'key.text', 'key.special',
-  'tab.next', 'tab.prev', 'tab.activate', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.set',
+  'tab.next', 'tab.prev', 'tab.activate', 'nav.back', 'nav.forward', 'nav.reload', 'zoom.in', 'zoom.out', 'zoom.reset', 'zoom.set',
 ]);
 export const MAX_RAW_CHARS = 4096;
 export const MAX_REPLY_CHARS = 200;

@@ -6,7 +6,7 @@
 //    Navigations to /index.html are served the cached '/' offline. Redirected responses are never stored.
 //  - URL fragments never reach a service worker, and responses are keyed by pathname only: requests that carry a
 //    query string are not cached at all, so nothing pairing-related can end up in the cache.
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE = `pr-shell-${VERSION}`;
 const SHELL = [
   '/', '/styles.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png',

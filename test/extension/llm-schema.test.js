@@ -73,8 +73,8 @@ test('validateCmd failures report action, index and code', () => {
   assert.match(errOf(reply([{ action: 'scroll.page', args: { to: null } }])), /bad_args/);
 });
 
-test('VOICE_ACTIONS has 25 entries, all real protocol actions', () => {
-  assert.equal(VOICE_ACTIONS.length, 25);
+test('VOICE_ACTIONS has 28 entries, all real protocol actions', () => {
+  assert.equal(VOICE_ACTIONS.length, 28);
   for (const a of VOICE_ACTIONS) assert.ok(Object.hasOwn(ACTIONS, a), a);
 });
 

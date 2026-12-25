@@ -64,3 +64,7 @@ test('voice.js never writes HTML; CSP line unchanged', () => {
   const csp = readFileSync(new URL('../../phone/_headers', import.meta.url), 'utf8').split('\n').find((l) => l.includes('Content-Security-Policy'));
   assert.equal(csp.trim(), "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' wss://phone-remote-signal.phone-remote-extension.workers.dev ws://localhost:8787; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'");
 });
+
+test('nav actions have labels', () => {
+  assert.deepEqual(['nav.back', 'nav.forward', 'nav.reload'].map(actionLabel), ['Back', 'Forward', 'Reload']);
+});
