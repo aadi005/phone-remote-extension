@@ -15,11 +15,13 @@ registerTab({
   mount(root) {
     const note = document.createElement('p');
     note.className = 'msub pnote';
-    send = async (action, args) => {
-      const ack = await sendCmd(action, args); // failures are toasted by sendCmd
+    send = async (action, args, quiet) => {
+      const ack = await sendCmd(action, args, quiet); // failures are toasted by sendCmd
       note.textContent = ack?.ok ? pointLabel(ack.info) : '';
-      if (ack?.ok && action.startsWith('nav.') && shown) await send('point.show'); // ring the new page
+      if (ack?.ok && action.startsWith('nav.') && shown) await redraw(); // ring the new page
     };
+    // Automatic ring redraw: point.show keeps the selection. A New Tab or other restricted page stays silent.
+    const redraw = () => send('point.show', undefined, 'restricted_page');
     const btn = (text, cls, action, args, name) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -40,7 +42,7 @@ registerTab({
     const row = document.createElement('div');
     row.className = 'mrow';
     row.append(btn('Show', '', 'point.show'), btn('Clear', '', 'point.clear'));
-    root.append(nav, note, pad, row);
-    agent = mountAgent(root, () => { if (shown) send('point.show'); }); // the ring shows the current selection again
+    root.append(nav);
+    agent = mountAgent(root, () => { if (shown) redraw(); }, [note, pad, row]); // the goal box sits above the D-pad
   },
 });

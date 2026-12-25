@@ -258,3 +258,11 @@ test('click and type refuse an item the D-pad moved away from; hidden characters
   assert.equal((await e.run('point.click', { id: 5 })).info, 'bad_id');
   assert.deepEqual([a.events, b.events], [[], []]);
 });
+
+test('point.show keeps a selection still on screen and picks a default only without one', async () => {
+  const e = env([btn('A', 10), btn('B', 100)]);
+  await e.run('point.select', { id: await e.idOf('B') });
+  assert.equal((await e.run('point.show')).info.label, 'B');
+  e.ctx.scrollY = 2000; // scrolled away: B is off screen
+  assert.equal((await e.run('point.show')).info.label, 'A');
+});

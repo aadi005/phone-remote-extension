@@ -26,11 +26,33 @@ function argsText(text) {
   return text;
 }
 
+// One string field out of the tool's JSON, which the wire may have cut short.
+function field(json, key) {
+  const m = json.match(new RegExp(`"${key}":"((?:[^"\\\\]|\\\\.)*)"`));
+  try { return m ? JSON.parse(`"${m[1]}"`) : ''; } catch { return ''; }
+}
+
+// A successful tool result as a short sentence, never the JSON itself. call: that tool call's arguments.
+function doneText(tool, s, call) {
+  let r = null;
+  try { r = JSON.parse(s); } catch { /* cut short */ }
+  const label = field(s, 'label'), where = field(s, 'title') || field(s, 'path');
+  const count = (list, noun) => `Found ${Array.isArray(list) ? `${list.length} ` : ''}${noun}`;
+  if (tool === 'type_text' && field(call, 'text')) return `Typed "${field(call, 'text')}"${s.includes('"submitted":true') ? ' and submitted' : ''}`;
+  if (tool === 'click_selected' && label) return `Clicked ${label}`;
+  if (tool === 'move_selector' && label) return `Selected ${label}`;
+  if (tool === 'navigate' && where) return `Opened ${where}`;
+  if (tool === 'list_results') return count(r?.results, 'results');
+  if (tool === 'find_clickable') return count(r?.matches, 'matches');
+  if (tool === 'list_clickables') return `Found ${s.match(/"total":(\d+)/)?.[1] ?? 'some'} items`;
+  return 'done';
+}
+
 // Card line for one agent step; '' = no card.
-export function stepText({ kind, text, tool, ok } = {}) {
+export function stepText({ kind, text, tool, ok } = {}, call = '') {
   const s = typeof text === 'string' ? text : '';
   if (kind === 'call') return `${tool ?? 'tool'} ${argsText(s)}`.trim();
-  if (kind === 'result') return `${ok === true ? '✓' : '✗'} ${s}`;
+  if (kind === 'result') return (ok === true ? `✓ ${doneText(tool, s, String(call))}` : `✗ ${s.startsWith('{') ? 'failed' : s}`).slice(0, 160);
   if (kind === 'confirm') return `? ${s}`;
   if (kind === 'error') return agentErrorText(s);
   return s;

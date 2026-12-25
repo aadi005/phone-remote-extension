@@ -92,11 +92,11 @@ const connListeners = new Set();
 export function onConnection(fn) { connListeners.add(fn); return () => connListeners.delete(fn); }
 export const isConnected = () => connected;
 
-export async function sendCmd(action, args = {}) {
+export async function sendCmd(action, args = {}, quiet) { // quiet: one error code not to toast
   if (!session) return { ok: false, error: 'not_connected' };
   const ack = await session.sendCmd(action, args);
   // scroll.by streams many small commands; a rate-limit reply is expected under load and must not spam toasts.
-  if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
+  if (!ack?.ok) { if (ack?.error !== quiet && !(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
   else if (ack.info === 'trusted_click') haptic([12, 40, 12]);
   return ack;
 }
