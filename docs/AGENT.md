@@ -153,6 +153,8 @@ Error strings (exact, built in `tools.js`):
 - **Gemini `chat()`:** `generateContent` with `tools:[{functionDeclarations}]`, mode AUTO, thinking low.
   Assistant turns are sent back as `raw` so Gemini 3 thought signatures round-trip (a missing one is HTTP 400).
   Consecutive tool turns become one user turn of `functionResponse` parts.
+  A turn made by the other provider (after a fallback) has no signature: it gets the documented dummy
+  `skip_thought_signature_validator`.
 - **OpenRouter `chat()`:** `tools`, `tool_choice:'auto'`, `provider.require_parameters:true`; assistant
   `tool_calls`, tool turns `{role:'tool', tool_call_id, content}`. Invalid JSON arguments → a "bad args" result.
 - **Loop:** per step: check abort/timeout; `chat()` with overload retry and fallback; emit the model step; no
