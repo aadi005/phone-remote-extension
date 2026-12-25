@@ -148,10 +148,19 @@ function outcome(ctx, before, tab) {
 // Click or type. It can unload the page before the reply arrives (`lost`): success only if the URL then changed.
 async function press(ctx, action, args, unloads) {
   const before = await ctx.tabs.get(ctx.tabId);
-  const r = await ctx.route({ action, args });
-  const lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
-  if (!lost) unwrap(ctx, r, args);
-  const after = outcome(ctx, before, unloads ? await settle(ctx) : await ctx.tabs.get(ctx.tabId));
+  const follow = unloads ? ctx.watchNewTab?.() : undefined;
+  let r, lost, tab, moved;
+  try {
+    r = await ctx.route({ action, args });
+    lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
+    if (!lost) unwrap(ctx, r, args);
+    tab = unloads ? await settle(ctx) : await ctx.tabs.get(ctx.tabId);
+  } finally { moved = await follow?.(!!tab); } // only a press that went through may move the run
+  if (moved) { // ids from the old tab are no good here
+    ctx.scanUrl = null;
+    return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(await settle(ctx)) } };
+  }
+  const after = outcome(ctx, before, tab);
   if (lost && !after.navigated) stop(CHANGED);
   return { r, lost, after };
 }

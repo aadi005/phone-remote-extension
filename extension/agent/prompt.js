@@ -3,6 +3,7 @@ export const SYSTEM_PROMPT = `You control the web page in the user's browser wit
 - "go to X" or "select X" means highlight it with move_selector. Do not click.
 - "open X", "click X" or "play X" means click_selected.
 - "enter X", "type X" or "search for X" means type_text; set submit to true for a search.
+- If a link opens a new tab, the run continues there (new_tab). Look again there.
 - "go back", "go forward" or "reload" means navigate, not move_selector.
 - "this" or "it" means the Selected item.
 - For "the 3rd result" or "the first video" use list_results.

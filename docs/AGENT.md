@@ -122,6 +122,9 @@ in_view}`.
    contains title/heading), one per target (path + query; `v` alone on `/watch`), sorted top then left. For "the 3rd result".
 4. **`move_selector`** `{id?: ^c[0-9]{1,5}$, direction?: up|down|left|right}`, exactly one → `{selected, scrolled}`.
 5. **`click_selected`** `{id?}` → `{clicked:{id,label}, navigated, page}`; waits for the page to settle.
+   If the press (here or a submit) opens a tab whose opener is the run's tab and it is in front, the run moves to it:
+   `{navigated:true, new_tab:true, page}`. Incognito and restricted tabs are not followed.
+   A field's suggestion list is closed (Escape, blur) after a search submit, or once when it covers the pressed item.
 6. **`type_text`** `{text: string 1..200, submit?: boolean, id?}` → `{typed_into, submitted, navigated, page}`.
 7. **`navigate`** `{to: back|forward|reload}` → `{page}`; `nav.*` on the run's tab (refused while it is in the
    background), then settle. Ids from before are refused until the next scan.
@@ -194,7 +197,8 @@ Error strings (exact, built in `tools.js`):
   calls in a row end the run with `invalid_output` (the error goes back to the model as the tool result: the
   session-2 "retry with the error" rule).
 - A malformed (nameless) call is not echoed back and counts as invalid. Calls over a limit are "skipped".
-- `handleAgent` stays on the goal's tab: no click or type while it is in the background; closing it gives `stopped`.
+- `handleAgent` stays on the goal's tab: no click or type while it is in the background
+  (a tab the user switched to is never followed, only one the agent's own press opened); closing it gives `stopped`.
 - **Fallback** (Voice's `overloaded()`): on 429/503/overload wait 1.5 s and retry once; then switch to the other
   provider for the rest of the run if its key is saved; the reply starts with "(via DeepSeek)"/"(via Gemini)".
 - **Goal message:** `Goal`, `Page: <title> (<host><path>)`, `Selected: c17 link "…" | none`, `Earlier on this tab:

@@ -40,7 +40,7 @@ function h(tag, attrs = {}, rect = null, kids = []) {
     getBoundingClientRect: (p = el.pos, y = p.top - (el.fixed() ? 0 : el.win.scrollY)) => ({ ...p, top: y, right: p.left + p.width, bottom: y + p.height }),
     checkVisibility: () => !attrs.hidden, scrollIntoView() { el.win.scrollY = el.pos.top - 300; },
     getClientRects: () => (el.lines || [el.pos]).map((l) => el.getBoundingClientRect(l)),
-    focus() { el.doc.activeElement = el; }, select() {}, click() { el.events.push('click'); }, dispatchEvent: (ev) => el.events.push(ev.type) > 0,
+    focus() { el.doc.activeElement = el; }, blur() { el.events.push('blur'); el.doc.activeElement = null; el.onblur?.(); }, select() {}, click() { el.events.push('click'); }, dispatchEvent: (ev) => el.events.push(ev.type) > 0,
     attachShadow: () => ({ appendChild() {} }), appendChild(c) { c.isConnected = true; }, style: { setProperty() {} },
   };
   if (Array.isArray(kids)) Object.assign(el, { children: kids, childElementCount: kids.length });
@@ -406,4 +406,29 @@ test('clobbered form properties neither hang nor break show, move or scan', { ti
   assert.equal((await e.run('point.show')).ok, true);
   assert.equal((await e.run('point.move', { dir: 'down' })).ok, true);
   assert.deepEqual((await e.scan()).items.map((i) => i.region), ['nav', 'nav', 'nav']);
+});
+
+test('search submit puts the suggestion list away; a list over the pressed item is closed once', async () => {
+  const q = h('input', { type: 'search' }, [0, 0, 200, 20]);
+  const hit = btn('Video', 100);
+  const list = h('ul', { role: 'listbox' }, [0, 40, 400, 300]);
+  const note = h('input', { type: 'text' }, [500, 0, 200, 20]);
+  const e = env([q, hit, note, list]);
+  q.onblur = () => { list.pos = { left: 0, top: 0, width: 0, height: 0 }; };
+  const open = () => { list.pos = { left: 0, top: 40, width: 400, height: 300 }; q.focus(); };
+  const items = (await e.scan()).items;
+  const id = (name) => items.find((i) => i.label === name).id;
+  list.pos = { left: 0, top: 0, width: 0, height: 0 };
+  await e.run('point.select', { id: items[0].id });
+  assert.equal((await e.run('point.type', { text: 'tie', submit: true, id: items[0].id })).ok, true);
+  assert.deepEqual(q.events.slice(-3), ['keydown', 'keyup', 'blur']);
+  q.events.length = 0; open();
+  assert.equal((await e.run('point.select', { id: id('Video') })).ok, true);
+  assert.deepEqual(q.events, ['keydown', 'keyup', 'blur']);
+  q.events.length = 0; q.onblur = null; open();
+  assert.equal((await e.run('point.click')).info, 'covered'); // it stayed open: one try, then refused
+  assert.deepEqual(q.events, ['keydown', 'keyup', 'blur']);
+  list.attrs.role = 'dialog'; q.events.length = 0; q.focus();
+  assert.equal((await e.run('point.click')).info, 'covered'); // not a suggestion list: left alone
+  assert.deepEqual(q.events, []);
 });

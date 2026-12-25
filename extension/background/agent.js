@@ -79,7 +79,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const tab = await pickTarget('point.state', chromeApi);
     if (!tab || tab.id == null || tab.incognito || isRestricted(tab.url)) return done({ error: 'restricted_page' });
     if (!(await hasAccess(tab, chromeApi))) return done({ error: 'needs_permission' });
-    const tabId = tab.id;
+    let tabId = tab.id; // moves only to a tab the agent's own press opened
 
     let signal = stop.signal; // the run's signal once a tool runs: covers Stop, timeout and the end of the run
     // A closed tab ends the run ('stopped'): no more LLM calls for a page that is gone.
@@ -91,6 +91,22 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       return route({ ...cmd, tabId }, chromeApi);
     };
     const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
+    // Watch one press. -> (went) => true when it opened a tab that came to the front and the run is now bound to it.
+    ctx.watchNewTab = () => {
+      const opened = [];
+      const onCreated = (t) => { if (t.openerTabId === tabId) opened.push(t.id); };
+      chromeApi.tabs.onCreated?.addListener(onCreated);
+      return async (went) => {
+        chromeApi.tabs.onCreated?.removeListener(onCreated);
+        for (const newId of went ? opened : []) {
+          const t = await chromeApi.tabs.get(newId).catch(() => null);
+          if (!t?.active || t.incognito || isRestricted(t.pendingUrl || t.url)) continue;
+          ctx.tabId = tabId = newId;
+          return true;
+        }
+        return false;
+      };
+    };
 
     const execute = (name, args, run) => {
       signal = run.signal;

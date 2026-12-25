@@ -141,3 +141,46 @@ test('nav.* is refused on a background tab', async () => {
   assert.deepEqual(got, Array(3).fill({ ok: false, error: 'background_tab' }));
   assert.deepEqual(w.sent, ['1 point.state']);
 });
+
+// Fake chrome.tabs events: a click opens tab 3 from the run's tab and brings it to the front.
+function opening(w, tab) {
+  const on = new Set();
+  const get = w.chromeApi.tabs.get;
+  w.chromeApi.tabs.onCreated = { addListener: (f) => on.add(f), removeListener: (f) => on.delete(f) };
+  w.chromeApi.tabs.get = async (id) => (id === 3 ? { id: 3, title: 'Kettle', url: 'https://shop.test/k?ref=x', status: 'complete', ...tab, active: w.active === 3 } : get(id));
+  const route = w.route;
+  w.route = async (cmd) => {
+    const r = await route(cmd);
+    if (cmd.action === 'point.click') { w.active = 3; for (const f of on) f({ id: 3, openerTabId: tab.opener ?? 1 }); }
+    return r;
+  };
+  return on;
+}
+const click = [use('click_selected'), use('click_selected'), say('Done.')];
+const results = (steps) => steps.filter((s) => s.kind === 'result').map((s) => s.result ?? s);
+
+test('a click that opens a tab moves the run there; old ids are refused', async () => {
+  const w = world({});
+  w.selected = { id: 'c1', role: 'link', label: 'Kettle' };
+  const on = opening(w, {});
+  const { steps } = await w.run([use('click_selected'), use('click_selected', { id: 'c1' }), use('list_clickables'), say('Done.')], 'open it');
+  const out = JSON.stringify(results(steps));
+  assert.match(out, /"navigated":true,"new_tab":true,"page":\{"title":"Kettle","path":"shop.test\/k"\}/);
+  assert.match(out, /Ids from before are gone/);
+  assert.equal(w.sent.at(-1), '3 point.scan');
+  assert.equal(on.size, 0);
+  forgetAgentTab(3);
+});
+
+test('a tab the click did not open, or an incognito or restricted one, is not followed', async () => {
+  for (const tab of [{ opener: 2 }, { incognito: true }, { url: 'chrome://settings' }]) {
+    const w = world({});
+    w.selected = { id: 'c1', role: 'link', label: 'Kettle' };
+    const on = opening(w, tab);
+    const { steps } = await w.run(click, 'open it');
+    const out = JSON.stringify(results(steps));
+    assert.doesNotMatch(out, /new_tab/);
+    assert.match(out, /no longer in front/);
+    assert.equal(on.size, 0);
+  }
+});
