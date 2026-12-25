@@ -14,9 +14,12 @@ const KEY = 'session';
 let offscreenPort = null;
 const popupPorts = new Set();
 let queue = Promise.resolve(); // serialises read-modify-write on the record
-let confirming = null; // {id, resolve}: the agent run waiting for the phone's yes/no
+let confirming = null; // {id, n, resolve}: the agent run and confirm step waiting for the phone's yes/no
 // The loop already posted the confirm step; agent.js treats no answer within 30 s as no.
-const askPhone = (question, { id }) => new Promise((resolve) => { confirming = { id, resolve }; });
+const askPhone = (question, { id, n, signal }) => new Promise((resolve) => {
+  const mine = (confirming = { id, n, resolve });
+  signal.addEventListener('abort', () => { if (confirming === mine) confirming = null; }, { once: true });
+});
 
 const store = () => chrome.storage.session;
 
@@ -166,6 +169,7 @@ async function handleOffscreen(port, m) {
       return;
     }
     case 'phase': {
+      if (m.phase !== 'connected') stopAllAgents(); // nobody left to answer or to read the result
       const { rec } = await mutate((cur) => ({ rec: S.applyPhase(cur, m.phase, m.detail, Date.now(), m.room ?? null) ?? cur }));
       if (rec?.phase === 'dormant') await host.close();
       if (rec?.phase === 'connected' && rec.deviceId) await mutateDevices((list) => touchDevice(list, rec.deviceId));
@@ -192,7 +196,7 @@ async function handleOffscreen(port, m) {
       stopAgent(m.id);
       return;
     case 'agent-confirm':
-      if (confirming && confirming.id === m.id) { confirming.resolve(m.ok === true); confirming = null; }
+      if (confirming && confirming.id === m.id && confirming.n === m.n) { confirming.resolve(m.ok === true); confirming = null; }
       return;
     default: // 'heartbeat': receiving it already reset the SW idle timer
   }

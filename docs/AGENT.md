@@ -77,7 +77,8 @@ in `ACTIONS`: `decode` rejects them from the phone; only the SW sends them throu
 
 New message types (id required on all):
 - `agent` phone→laptop `{text}`: trimmed, 1..500 chars.
-- `agent-stop` phone→laptop `{}`; `agent-confirm` phone→laptop `{ok: boolean}` (id = run id).
+- `agent-stop` phone→laptop `{}`; `agent-confirm` phone→laptop `{n, ok: boolean}` (id = run id,
+  n = the confirm step's n, 1..64; an answer for any other step is ignored).
 - `agent-step` laptop→phone `{n, kind, text, tool?, ok?}`: n 1..64; kind ∈ `model, call, result, confirm,
   final, error`; text ≤300; tool ∈ `AGENT_TOOLS`.
 - `agent-result` laptop→phone `{ok, reply?, steps, error?}`: reply ≤300; steps 0..64; error ∈ `bad_text, busy,
@@ -87,12 +88,12 @@ New message types (id required on all):
 
 ### 3.2 Runtime ports
 
-- Offscreen→SW: `{kind:'agent', id, text}`, `{kind:'agent-stop', id}`, `{kind:'agent-confirm', id, ok}`.
+- Offscreen→SW: `{kind:'agent', id, text}`, `{kind:'agent-stop', id}`, `{kind:'agent-confirm', id, n, ok}`.
 - SW→offscreen: `agent-step` and `agent-result`; offscreen re-encodes and decodes before sending (like
   `relayVoice`), falling back to `{ok:false, error:'provider_error'}`.
 - Offscreen drops non-final steps from n 64 on (final/error are sent as n 64) and cuts step text to 300.
-- The phone's confirm step is the loop's own; no answer within 30 s is a no. Ending the session or asking for a new
-  QR stops the run.
+- The phone's confirm step is the loop's own; no answer within 30 s is a no, and a confirm numbered 64 or higher is a
+  no at once (the phone never sees it). Ending the session, asking for a new QR or the phone disconnecting stops the run.
 - A failed run's cause stays on the laptop: `storage.session.agentLastError = {at, error, message}`, keys and URL
   queries removed, cleared by the next successful run.
 - Side panel↔SW: port `agent-panel`, accepted only when `sender.id === runtime.id` and the URL is the panel page.

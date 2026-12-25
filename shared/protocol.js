@@ -190,8 +190,8 @@ export function decode(raw) {
       out.payload = {};
       break;
     case 'agent-confirm':
-      if (out.id === undefined || typeof p.ok !== 'boolean') return fail('bad_payload');
-      out.payload = { ok: p.ok };
+      if (out.id === undefined || !Number.isInteger(p.n) || p.n < 1 || p.n > MAX_AGENT_STEPS || typeof p.ok !== 'boolean') return fail('bad_payload');
+      out.payload = { n: p.n, ok: p.ok };
       break;
     case 'agent-step':
       if (out.id === undefined || !Number.isInteger(p.n) || p.n < 1 || p.n > MAX_AGENT_STEPS || !AGENT_STEP_KINDS.includes(p.kind)

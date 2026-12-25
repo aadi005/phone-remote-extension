@@ -372,10 +372,10 @@ test('agent: ignored before auth; relayed once authed; oversize and invalid drop
   assert.equal(ofKind(h, 'agent').length, 0);
   await h.phoneAuth();
   h.host().o.onMessage(encode('agent', { text: ' buy it ' }, 'a1'));
-  h.host().o.onMessage(encode('agent-confirm', { ok: true }, 'a1'));
+  h.host().o.onMessage(encode('agent-confirm', { n: 3, ok: true }, 'a1'));
   h.host().o.onMessage(encode('agent-stop', {}, 'a1'));
   assert.deepEqual(ofKind(h, 'agent', 'agent-confirm', 'agent-stop'),
-    [{ kind: 'agent', id: 'a1', text: 'buy it' }, { kind: 'agent-confirm', id: 'a1', ok: true }, { kind: 'agent-stop', id: 'a1' }]);
+    [{ kind: 'agent', id: 'a1', text: 'buy it' }, { kind: 'agent-confirm', id: 'a1', n: 3, ok: true }, { kind: 'agent-stop', id: 'a1' }]);
   const before = h.sent.length;
   h.host().o.onMessage(JSON.stringify({ v: 1, type: 'agent', id: 'big', payload: { text: 'x'.repeat(5000) } }));
   h.host().o.onMessage(JSON.stringify({ v: 1, type: 'agent', id: 'long', payload: { text: 'x'.repeat(501) } }));

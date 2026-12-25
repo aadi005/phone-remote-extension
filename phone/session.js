@@ -333,7 +333,7 @@ export function createSession(deps) {
       return Object.assign(run, { id });
     },
     agentStop(id) { return sendRun('agent-stop', {}, id); }, // -> whether it was sent
-    agentConfirm(id, ok) { return sendRun('agent-confirm', { ok: ok === true }, id); },
+    agentConfirm(id, n, ok) { return sendRun('agent-confirm', { n, ok: ok === true }, id); }, // n: the confirm step's number
     // T17: ask the laptop to remember this pairing. -> {ok:true,label?} once it confirmed, else {ok:false,error}. Never rejects.
     remember(label) {
       if (phase !== 'connected' || !peer) return Promise.resolve({ ok: false, error: 'not_connected' });

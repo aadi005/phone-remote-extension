@@ -223,7 +223,7 @@ export function createController(deps) {
       // drop
     } else if (type === 'ping') host.send(encode('pong', {}));
     else if (type === 'agent-stop') send({ kind: 'agent-stop', id });
-    else if (type === 'agent-confirm') send({ kind: 'agent-confirm', id, ok: payload.ok });
+    else if (type === 'agent-confirm') send({ kind: 'agent-confirm', id, n: payload.n, ok: payload.ok });
     else if (type === 'bye') connectionLost('phone_bye');
     else if (type === 'remember') send({ kind: 'remember', label: payload.label ?? '' }); // T17: SW stores k, then confirms
   }

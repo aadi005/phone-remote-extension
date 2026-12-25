@@ -181,9 +181,10 @@ test('agent port messages: confirm round trip, stop, agentLastError redacted, ke
     replies.push(click, { text: 'Clicked.' });
     await off.emit({ kind: 'agent', id: 'a2', text: 'click it' });
     await until(() => confirms().length === 1);
-    await off.emit({ kind: 'agent-confirm', id: 'other', ok: true });
+    const { n } = confirms()[0].step;
+    await off.emit({ kind: 'agent-confirm', id: 'other', n, ok: true });
     assert.ok(!actions.includes('point.click'));
-    await off.emit({ kind: 'agent-confirm', id: 'a2', ok: true });
+    await off.emit({ kind: 'agent-confirm', id: 'a2', n, ok: true });
     await until(() => results().length === 2);
     assert.ok(actions.includes('point.click'));
     assert.equal(results()[1].ok, true);
@@ -193,11 +194,12 @@ test('agent port messages: confirm round trip, stop, agentLastError redacted, ke
     replies.push(click, { text: 'Not clicked.' });
     await off.emit({ kind: 'agent', id: 'a3', text: 'click it' });
     await until(() => confirms().length === 2);
-    await off.emit({ kind: 'agent-confirm', id: 'a3', ok: false });
+    await off.emit({ kind: 'agent-confirm', id: 'a3', n: confirms()[1].step.n, ok: false });
     await until(() => results().length === 3);
     assert.ok(!actions.includes('point.click'));
 
-    for (const [id, stop] of [['a4', () => off.emit({ kind: 'agent-stop', id: 'a4' })], ['a5', () => session.end()]]) {
+    for (const [id, stop] of [['a4', () => off.emit({ kind: 'agent-stop', id: 'a4' })],
+      ['a5', () => off.emit({ kind: 'phase', phase: 'waiting' })], ['a6', () => session.end()]]) {
       const n = confirms().length, done = results().length;
       replies.push(click);
       await off.emit({ kind: 'agent', id, text: 'click it' });
@@ -207,5 +209,31 @@ test('agent port messages: confirm round trip, stop, agentLastError redacted, ke
       assert.equal(results().at(-1).error, 'stopped');
     }
     assert.ok(!actions.includes('point.click'));
+
+    // A yes counts only for the confirm step it names. Run b1's first confirm times out (shortened), b2's is accepted.
+    const clicks = () => actions.filter((a) => a === 'point.click').length;
+    const realTimeout = globalThis.setTimeout;
+    for (const [id, accepted] of [['b1', 0], ['b2', 1]]) {
+      const seen = confirms().length, done = results().length;
+      actions.length = 0;
+      replies.push(click, click, { text: 'Done.' });
+      // only b1's first confirm timer is shortened; the second one keeps the real 30 s
+      if (!accepted) globalThis.setTimeout = (fn, ms) => { if (ms !== 30_000) return realTimeout(fn, ms); globalThis.setTimeout = realTimeout; return realTimeout(fn, 20); };
+      try {
+        await off.emit({ kind: 'agent', id, text: 'click it' });
+        await until(() => confirms().length === seen + 1);
+        const first = confirms()[seen].step.n;
+        if (accepted) await off.emit({ kind: 'agent-confirm', id, n: first, ok: true });
+        await until(() => confirms().length === seen + 2);
+        const second = confirms()[seen + 1].step.n;
+        for (const n of [first, second + 1, undefined]) await off.emit({ kind: 'agent-confirm', id, n, ok: true });
+        await new Promise((r) => setTimeout(r, 30));
+        assert.equal(clicks(), accepted);
+        assert.equal(results().length, done);
+        await off.emit({ kind: 'agent-confirm', id, n: second, ok: false });
+        await until(() => results().length === done + 1);
+        assert.equal(clicks(), accepted);
+      } finally { globalThis.setTimeout = realTimeout; }
+    }
   } finally { globalThis.fetch = realFetch; }
 });

@@ -22,7 +22,8 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
   });
 
   let n = 0, over = false;
-  const emit = (step) => { if (!over) try { onStep({ n: ++n, ...step }); } catch { /* a listener must not end the run */ } };
+  // Returns the step's number (nothing once the run is over): a confirm is answered by it.
+  const emit = (step) => { if (over) return; ++n; try { onStep({ n, ...step }); } catch { /* a listener must not end the run */ } return n; };
   const finish = (ok, reply, error) => {
     emit(ok ? { kind: 'final', text: reply } : { kind: 'error', text: error });
     over = true;

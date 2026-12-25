@@ -12,6 +12,7 @@ import { chat as geminiChat, GEMINI_DEFAULT_MODEL } from '../llm/gemini.js';
 import { chat as openrouterChat, OPENROUTER_DEFAULT_MODEL } from '../llm/openrouter.js';
 import { redact } from '../llm/http.js';
 import { cleanVoiceSettings } from '../options/settings.js';
+import { MAX_AGENT_STEPS } from '../shared/protocol.js';
 
 export const CONFIRM_TIMEOUT_MS = 30_000;
 const PROVIDER = {
@@ -27,7 +28,7 @@ export function stopAgent(id) { if (current && current.id === id) current.stop.a
 export function stopAllAgents() { current?.stop.abort(); }
 
 // Posts {kind:'agent-step', id, step} per step, then one {kind:'agent-result', id, ok, reply, steps, error?}.
-// confirm({label, action}, {id, signal}) -> Promise<boolean> is the human's answer (wired to the phone later).
+// confirm({label, action}, {id, n, signal}) -> Promise<boolean> is the human's answer to confirm step n.
 // deps (tests): {chromeApi, route, runTool, chat: {gemini, openrouter}, confirm, timers, settle}
 export async function handleAgent(port, { id, text } = {}, deps = {}) {
   const { chromeApi = globalThis.chrome, route = realRoute, runTool = realRunTool, confirm = async () => false, timers = globalThis } = deps;
@@ -77,12 +78,13 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const execute = (name, args, run) => {
       signal = run.signal;
       ctx.confirm = (question) => new Promise((resolve) => {
-        run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
+        const n = run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
+        if (!(n < MAX_AGENT_STEPS)) return resolve(false); // offscreen drops this step: the phone cannot see it
         const answer = (yes) => { timers.clearTimeout(timer); run.signal.removeEventListener('abort', no); resolve(yes === true && !run.signal.aborted); };
         const no = () => answer(false);
         const timer = timers.setTimeout(no, CONFIRM_TIMEOUT_MS);
         run.signal.addEventListener('abort', no);
-        Promise.resolve().then(() => confirm(question, { id, signal: run.signal })).then(answer, no);
+        Promise.resolve().then(() => confirm(question, { id, n, signal: run.signal })).then(answer, no);
       });
       return runTool(name, args, ctx);
     };

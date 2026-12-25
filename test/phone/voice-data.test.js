@@ -242,8 +242,8 @@ test('sendAgent: steps reach the matching run, result resolves once, one at a ti
   h.recv('ack', { ok: true }, id); // an ack must not resolve a run
   h.recv('agent-step', { n: 1, kind: 'confirm', text: 'Confirm?' }, 'other');
   h.recv('agent-step', { n: 1, kind: 'confirm', text: 'Confirm?' }, id);
-  assert.equal(h.session.agentConfirm(id, 'yes'), true);
-  assert.deepEqual([h.sent.at(-1).type, h.sent.at(-1).id, h.sent.at(-1).payload], ['agent-confirm', id, { ok: false }]);
+  assert.equal(h.session.agentConfirm(id, 1, 'yes'), true);
+  assert.deepEqual([h.sent.at(-1).type, h.sent.at(-1).id, h.sent.at(-1).payload], ['agent-confirm', id, { n: 1, ok: false }]);
   assert.equal(h.session.agentStop(id), true);
   assert.deepEqual([h.sent.at(-1).type, h.sent.at(-1).id], ['agent-stop', id]);
   h.recv('agent-result', { ok: true, reply: 'Done.', steps: 2 }, id);
@@ -272,5 +272,5 @@ test('sendAgent: bad text, 100 s timeout, failed send and disconnect', async () 
   h.session.end();
   assert.deepEqual(await cut, { ok: false, error: 'disconnected' });
   assert.deepEqual(await h.session.sendAgent('go'), { ok: false, error: 'disconnected' });
-  assert.equal(h.session.agentConfirm('1', true), false);
+  assert.equal(h.session.agentConfirm('1', 1, true), false);
 });
