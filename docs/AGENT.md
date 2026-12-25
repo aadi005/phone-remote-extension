@@ -137,6 +137,7 @@ Error strings (exact, built in `tools.js`):
 - `No clickable item to the <dir> of c12 within one screen. Try another direction or find_clickable.`
 - `c7 ("Home") is not a text field. Call find_clickable with role "textbox" first.`
 - `Refusing to type into a password field.`
+- `c12 ("…") is covered by a popup or drawer. Close it first or pick another item.` (click, type, `move_selector` by id)
 - `type_text may only type words the user said; "foo" is not in the request.`
 - `The user declined clicking "Buy now". Do not retry; tell the user.` (also after 30 s with no answer; "declined submitting" for a submit)
 - `No access to this site. Tell the user: on the laptop, click the extension icon and choose "Enable on all sites".`
@@ -159,6 +160,16 @@ Error strings (exact, built in `tools.js`):
   `[class*=ad-slot]`, `ytd-ad-slot-renderer`, or a "Sponsored" badge.
 - **Ring:** one `position:fixed` div in a closed shadow root, `pointer-events:none`, max z-index; follows scroll
   and resize; hides when its element disconnects.
+- **Covered items** (drawer, popup, modal, sticky bar): an item on screen is hit-tested at its centre and four inset
+  points (`elementFromPoint`, open shadow roots). Covered = a fixed/sticky layer it is not in takes the centre or two
+  points, or no point reaches it. Never a D-pad or default target, the ring hides while the selection is covered,
+  `point.scan` sends `covered: true` (the agent sees it as not `in_view`, `list_results` skips it, `find_clickable`
+  uses it only as a tie-break). Select, click and type first centre a blocked item; still off screen (a closed drawer)
+  or covered, the window and inner scroll are restored and they fail with `covered`. A move tries at most 5 such items.
+  Limit: a popup that is absolutely positioned (not fixed or sticky) is only partly handled; it covers an item only
+  when no sample point reaches the item.
+- **Modal scope:** while a `dialog:modal`, or an `[aria-modal=true]` that (or whose fixed backdrop) covers 30% of the
+  viewport, is showing, only its items count (slotted ones included) and a move never scrolls the page.
 - **D-pad geometry** (pure `PR.point.nearest(cur, cands, dir)`): candidates within the viewport ± half a screen,
   centre ≥ 4 px past the current centre in that direction; score = distance along the direction + 2 × sideways
   offset (0 when they overlap on that axis); lowest wins. If none, scroll 80% of a screen and try once more, then

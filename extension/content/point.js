@@ -18,6 +18,8 @@
   const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
   const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
+  const MODAL = 'dialog:modal,[aria-modal="true"]';
+  const SAMPLES = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]; // centre first
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const MAX = 400;
   const ids = new WeakMap(); // element -> 'c12'
@@ -26,8 +28,14 @@
   const tag = (el) => String(el.tagName).toLowerCase();
   const attr = (el, n) => el.getAttribute(n) || '';
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-  const parentOf = (el) => el.parentElement || el.getRootNode?.().host || null;
-  const up = (el, test) => { for (let n = el; n; n = parentOf(n)) if (test(n)) return n; return null; };
+  // Prototype getters: <input name="parentElement"> would otherwise shadow the property on its form (a loop).
+  const parentGet = g.Node && Object.getOwnPropertyDescriptor(g.Node.prototype, 'parentElement')?.get;
+  const parentEl = (el) => (parentGet ? parentGet.call(el) : el.parentElement);
+  const rootOf = (el) => (g.Node?.prototype.getRootNode ? g.Node.prototype.getRootNode.call(el) : el.getRootNode?.());
+  const parentOf = (el) => { const root = !parentEl(el) && rootOf(el); return root ? (root.nodeType !== 9 && root.host) || null : parentEl(el); };
+  // Every ancestor walk is capped: a hostile page must not hang it.
+  const up = (el, test, step = parentOf) => { for (let n = el, i = 0; n && i < 512; n = step(n), i++) if (test(n)) return n; return null; };
+  const above = (n) => (n.assignedSlot?.localName === 'slot' ? n.assignedSlot : parentOf(n)); // as rendered
   const isPassword = (el) => String(el.type).toLowerCase() === 'password' || /password/i.test(attr(el, 'autocomplete'));
   function idOf(el) {
     let id = ids.get(el);
@@ -73,16 +81,18 @@
   const onScreen = (r, margin = 0) => r.bottom > -g.innerHeight * margin && r.top < g.innerHeight * (1 + margin)
     && r.right > -g.innerWidth * margin && r.left < g.innerWidth * (1 + margin);
 
-  // -> {list:[{el, rect (viewport)}], sponsored:Set<card>, frames, hasMain}
+  // -> {list:[{el, rect (viewport)}], sponsored:Set<card>, modals:[el], frames, hasMain}
   function collect() {
     const found = new Map(); // el -> rect
     const sponsored = new Set();
+    const modals = [];
     let frames = 0, hasMain = false;
     const walk = (root) => {
       for (const el of root.querySelectorAll('*')) {
         const t = tag(el);
         if (t === 'iframe' || t === 'frame') frames++;
         if (t === 'main' || attr(el, 'role') === 'main') hasMain = true;
+        if (el.matches(MODAL)) modals.push(el);
         if (!el.childElementCount && el.textContent.trim() === 'Sponsored') { const card = el.closest(CARD); if (card) sponsored.add(card); }
         if ((el.matches(NATIVE) || el.matches(WEAK)) && !(t === 'input' && el.type === 'hidden')) {
           const r = el.getBoundingClientRect();
@@ -95,10 +105,9 @@
     // Outermost of nested clickables wins, except a wrapper that would hide a text field or (if weak) a real control.
     const dropped = new Set();
     for (const el of found.keys()) {
-      for (let p = parentOf(el); p; p = parentOf(p)) {
-        if (!found.has(p)) continue;
-        if ((el.matches(ENTRY) && !p.matches(ENTRY)) || (el.matches(NATIVE) && !p.matches(NATIVE))) dropped.add(p);
-      }
+      up(parentOf(el), (p) => {
+        if (found.has(p) && ((el.matches(ENTRY) && !p.matches(ENTRY)) || (el.matches(NATIVE) && !p.matches(NATIVE)))) dropped.add(p);
+      });
     }
     for (const el of found.keys()) {
       if (!dropped.has(el) && up(parentOf(el), (p) => found.has(p) && !dropped.has(p))) dropped.add(el);
@@ -109,7 +118,7 @@
       const keep = new Set([...list].sort((a, b) => far(a) - far(b)).slice(0, MAX));
       list = list.filter((c) => keep.has(c));
     }
-    return { list, sponsored, frames, hasMain };
+    return { list, sponsored, modals, frames, hasMain };
   }
   // What the SW sees of one item (ranking and risk checks live there).
   function describe(el, rect = el.getBoundingClientRect(), sponsored = new Set()) {
@@ -129,12 +138,86 @@
     };
   }
   const brief = (el) => ({ id: idOf(el), role: role(el), label: label(el).slice(0, 60) });
-  // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> the best candidate or null
-  function nearest(cur, cands, dir) {
+  // ---- occlusion, by position (viewport coordinates) ----
+  // What a click at (x, y) lands on, open shadow roots included (our ring is pointer-events:none, so never it).
+  function hitAt(x, y) {
+    let hit = g.document.elementFromPoint(x, y);
+    for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint?.(x, y)) && deeper !== hit;) hit = deeper;
+    return hit;
+  }
+  // The hit is el, inside it, or one of its <label>s (styled checkboxes sit under theirs).
+  function reaches(el, hit) {
+    return !!up(hit, (n) => n === el || Array.prototype.includes.call(el.labels || [], n), above);
+  }
+  // The hit belongs to a fixed or sticky layer that el is not in: a drawer, popup, backdrop or stuck bar.
+  function onLayer(el, hit) {
+    const own = new Set();
+    up(el, (n) => { own.add(n); }, above);
+    const stop = up(hit, (n) => own.has(n) || /^(fixed|sticky)$/.test(g.getComputedStyle(n).position), above);
+    return !!stop && !own.has(stop);
+  }
+  // The parts of el's boxes inside the viewport (a wrapped link has one per line).
+  const shownBoxes = (el) => [...el.getClientRects()].map((r) => ({
+    left: Math.max(r.left, 0), right: Math.min(r.right, g.innerWidth), top: Math.max(r.top, 0), bottom: Math.min(r.bottom, g.innerHeight),
+  })).filter((b) => b.right - b.left >= 1 && b.bottom - b.top >= 1);
+  // Is el, on screen, hidden from the user? Yes when a layer is over its centre or two of its points, or no sample
+  // reaches it at all. Off screen there is nothing to test: false.
+  function covered(el) {
+    const boxes = shownBoxes(el);
+    let reached = false, layered = 0;
+    for (const b of boxes) {
+      for (const [fx, fy] of SAMPLES) {
+        const hit = hitAt(b.left + (b.right - b.left) * fx, b.top + (b.bottom - b.top) * fy);
+        if (reaches(el, hit)) reached = true;
+        else if (onLayer(el, hit) && (layered += fx === 0.5 ? 2 : 1) > 1) return true;
+      }
+    }
+    return boxes.length > 0 && !reached;
+  }
+  // It, or a fixed backdrop around it, takes a good part of the screen. A small non-blocking aria-modal must not trap.
+  const big = (n) => { const r = n.getBoundingClientRect(); return r.width * r.height >= 0.3 * g.innerWidth * g.innerHeight; };
+  const blocks = (m) => m.matches('dialog:modal') || !!up(m, (n) => (n === m || g.getComputedStyle(n).position === 'fixed') && big(n), above);
+  // The showing, topmost modal; while there is one only its items count (unless it has none).
+  const activeModal = (modals) => modals.findLast((m) => { const r = m.getBoundingClientRect(); return visible(m, r) && onScreen(r) && !covered(m) && blocks(m); });
+  const within = (el, box) => !!up(el, (n) => n === box, above);
+  function scoped({ list, modals }) {
+    const modal = activeModal(modals);
+    const inside = modal ? list.filter((c) => within(c.el, modal)) : [];
+    return inside.length ? { list: inside, modal: true } : { list };
+  }
+  const centreOn = (el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  const clear = (el) => onScreen(el.getBoundingClientRect()) && !covered(el);
+  // Put the page and every scroll box around el back where they are now.
+  function saveScroll(el) {
+    const left = g.scrollX, top = g.scrollY, boxes = [];
+    up(parentOf(el), (n) => {
+      if (n.scrollTop || n.scrollLeft || n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) boxes.push([n, n.scrollLeft, n.scrollTop]);
+    }, above);
+    return () => {
+      for (const [n, x, y] of boxes) (g.Element?.prototype.scrollTo || n.scrollTo).call(n, { left: x, top: y, behavior: 'instant' });
+      g.scrollTo({ left, top, behavior: 'instant' });
+    };
+  }
+  // Make el visible to the user, centring it if needed. False, with the scroll restored, when it stays off screen
+  // (a closed drawer) or covered.
+  function expose(el) {
+    if (clear(el)) return true;
+    const restore = saveScroll(el);
+    centreOn(el);
+    if (clear(el)) return true;
+    restore();
+    return false;
+  }
+  // Best first, the first item the user can see; at most a few blocked ones are scrolled to and tested again.
+  function firstClear(cands, tries = 5) {
+    return cands.find(({ el }) => clear(el) || (tries-- > 0 && expose(el)));
+  }
+  // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> candidates, best first
+  function ranked(cur, cands, dir) {
     const [dx, dy] = DIRS[dir];
     const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
     const [cx, cy] = mid(cur.rect);
-    let best = null, bestScore = Infinity;
+    const scored = [];
     for (const c of cands) {
       const [x, y] = mid(c.rect);
       const along = (x - cx) * dx + (y - cy) * dy;
@@ -142,10 +225,11 @@
       const [a, b] = [cur.rect, c.rect];
       const overlap = dx ? b.top < a.top + a.height && a.top < b.top + b.height : b.left < a.left + a.width && a.left < b.left + b.width;
       const score = along + (overlap ? 0 : 2 * Math.abs(dx ? y - cy : x - cx));
-      if (score < bestScore) { best = c; bestScore = score; }
+      scored.push({ c, score });
     }
-    return best;
+    return scored.sort((a, b) => a.score - b.score).map((s) => s.c);
   }
+  const nearest = (cur, cands, dir) => ranked(cur, cands, dir)[0] || null;
   let host = null, box = null, tick = null;
   function hideRing() {
     if (tick !== null) { clearInterval(tick); tick = null; }
@@ -154,6 +238,7 @@
   function drawRing() {
     const el = byId(selected);
     if (!el) { hideRing(); return; }
+    if (covered(el)) { box.style.display = 'none'; return; } // e.g. a drawer opened over it: back when it closes
     const r = el.getBoundingClientRect();
     Object.assign(box.style, { display: 'block', left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 2}px`, height: `${r.height + 2}px` });
   }
@@ -173,18 +258,26 @@
   const fail = (info, error = 'unsupported') => ({ ok: false, error, info });
   const ok = (info) => ({ ok: true, info });
   const reveal = (el) => !onScreen(el.getBoundingClientRect()) && (el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true); // -> scrolled
-  function select(el) { selected = idOf(el); const scrolled = reveal(el); showRing(); return scrolled; }
-  const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
-  // Focused item, else first on-screen main item, else first on screen.
-  function pickDefault(list) {
-    const active = PR.keyboard?.deepActive();
-    return (list.find((c) => c.el === active) || list.find((c) => onScreen(c.rect) && region(c.el) === 'main')
-      || list.find((c) => onScreen(c.rect)) || list[0])?.el;
+  function select(el) { // -> scrolled, or null when the user cannot be shown it (selection unchanged)
+    const scrolled = !onScreen(el.getBoundingClientRect());
+    if (!expose(el)) return null;
+    selected = idOf(el);
+    showRing();
+    return scrolled;
   }
-  function show() { // a selection still on screen stays: a redraw must not move it
+  const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
+  // Focused item, else first on-screen main item, else first on screen, else one off screen; never a covered one.
+  function pickDefault(found) {
+    const { list } = scoped(found);
+    const active = PR.keyboard?.deepActive();
+    const seen = list.filter((c) => onScreen(c.rect));
+    return (firstClear(list.filter((c) => c.el === active)) || [...seen.filter((c) => region(c.el) === 'main'), ...seen].find((c) => !covered(c.el))
+      || firstClear(list.filter((c) => !onScreen(c.rect))))?.el;
+  }
+  function show() { // a selection still on screen and uncovered stays: a redraw must not move it
     let el = byId(selected);
     const r = el?.getBoundingClientRect();
-    if (!el || !visible(el, r) || !onScreen(r)) el = pickDefault(collect().list);
+    if (!el || !visible(el, r) || !onScreen(r) || covered(el)) el = pickDefault(collect());
     if (!el) return fail('no_items');
     select(el);
     return ok(brief(el));
@@ -192,10 +285,15 @@
   function move(dir) {
     let el = byId(selected);
     if (!el || !onScreen(el.getBoundingClientRect(), 0.5)) return show(); // nothing to move from
-    const find = () => nearest({ rect: el.getBoundingClientRect() }, collect().list.filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir);
+    let modal = false;
+    const find = () => {
+      const s = scoped(collect());
+      modal = s.modal;
+      return firstClear(ranked({ rect: el.getBoundingClientRect() }, s.list.filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir));
+    };
     let next = find();
     let scrolled = false;
-    if (!next) {
+    if (!next && !modal) { // never scroll the page behind a modal
       const [dx, dy] = DIRS[dir];
       g.scrollBy({ left: dx * g.innerWidth * 0.8, top: dy * g.innerHeight * 0.8, behavior: 'instant' });
       scrolled = true;
@@ -209,14 +307,9 @@
   // A viewport point where a real click lands on el: the middle of the visible part of one of its boxes (a wrapped link's
   // bounding-box centre can be between its lines), or null when something else is on top there.
   function hitPoint(el) {
-    for (const r of el.getClientRects()) {
-      const left = Math.max(r.left, 0), right = Math.min(r.right, g.innerWidth);
-      const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, g.innerHeight);
-      if (right - left < 1 || bottom - top < 1) continue;
-      const x = Math.round((left + right) / 2), y = Math.round((top + bottom) / 2);
-      let hit = g.document.elementFromPoint(x, y);
-      for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint(x, y)) && deeper !== hit;) hit = deeper;
-      for (let n = hit; n; n = n.assignedSlot || parentOf(n)) if (n === el) return { x, y };
+    for (const b of shownBoxes(el)) {
+      const x = Math.round((b.left + b.right) / 2), y = Math.round((b.top + b.bottom) / 2);
+      if (reaches(el, hitAt(x, y))) return { x, y };
     }
     return null;
   }
@@ -225,7 +318,7 @@
     const { x, y } = centre(el);
     let at = x >= 0 && x < g.innerWidth && y >= 0 && y < g.innerHeight ? hitPoint(el) : null;
     if (!at) {
-      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      centreOn(el);
       at = hitPoint(el);
     }
     return at ? ok(at) : fail('covered');
@@ -256,7 +349,7 @@
     if (isPassword(el)) return fail('password');
     const kind = PR.keyboard?.fieldKind(el);
     if (!kind || (submit && kind !== 'input')) return fail('not_field'); // Enter in a multi-line field is a newline, not a submit
-    reveal(el);
+    if (!expose(el)) return fail('covered');
     el.focus({ preventScroll: true });
     if (PR.keyboard.deepActive() !== el) return fail('not_field'); // never type into whatever else has the focus
     if (kind === 'contenteditable') g.getSelection().selectAllChildren(el); else el.select();
@@ -285,8 +378,12 @@
     if (action === 'point.move') return Object.hasOwn(DIRS, args.dir) ? move(args.dir) : fail('bad_dir');
     if (action === 'point.clear') { selected = null; hideRing(); return ok(); }
     if (action === 'point.scan') {
-      const { list, sponsored, frames, hasMain } = collect();
-      const items = list.filter((c) => !isPassword(c.el)).map((c) => describe(c.el, c.rect, sponsored));
+      const { list, sponsored, modals, frames, hasMain } = collect();
+      const modal = activeModal(modals);
+      const items = list.filter((c) => !isPassword(c.el)).map((c) => ({
+        ...describe(c.el, c.rect, sponsored),
+        ...(onScreen(c.rect) && ((modal && !within(c.el, modal)) || covered(c.el)) && { covered: true }),
+      }));
       return ok({ items, frames_skipped: frames, has_main: hasMain });
     }
     if (action === 'point.state') {
@@ -299,7 +396,7 @@
       if (!el) return fail('stale_id');
       if (action === 'point.locate') return locate(el);
       const scrolled = select(el);
-      return ok({ ...brief(el), scrolled });
+      return scrolled === null ? fail('covered') : ok({ ...brief(el), scrolled });
     }
     if (action === 'point.click' || action === 'point.type') {
       if (action === 'point.type' && (typeof args.text !== 'string' || !args.text || args.text.length > 200
@@ -309,6 +406,7 @@
       const el = byId(selected);
       if (!el) return fail(selected ? 'stale_id' : 'no_selection');
       if (action === 'point.type') return type(el, args);
+      if (!expose(el)) return fail('covered');
       const info = brief(el); // before the click: the element may change or go
       click(el);
       return ok(info);

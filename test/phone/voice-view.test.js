@@ -79,3 +79,8 @@ test('a failed Back/Forward says there is nothing to go to, through the wire', (
   const bad = { ok: false, ran: [{ action: 'nav.back', ok: false, info: 'x'.repeat(9) }] };
   assert.equal(decode(encode('voice-result', bad, '1')).ok, false);
 });
+
+test('the phone explains a covered item (app.js runs on load, so its text is checked in the source)', () => {
+  const app = readFileSync(new URL('../../phone/app.js', import.meta.url), 'utf8');
+  assert.match(app, /ack\.info === 'covered'\) return 'That item is hidden behind a popup or drawer\.';/);
+});

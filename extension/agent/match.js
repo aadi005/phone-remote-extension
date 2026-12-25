@@ -16,7 +16,7 @@ export function rankMatches(items, query, role = 'any') {
   const tie = (it) => (it.inView ? 0 : 4) + (it.region === 'main' ? 0 : 2) + (it.ad ? 1 : 0);
   return items.filter((it) => role === 'any' || it.role === role || (role === 'textbox' && ['searchbox', 'combobox'].includes(it.role)))
     .map((item) => ({ item, score: score(item) })).filter((m) => m.score > 0)
-    .sort((a, b) => b.score - a.score || tie(a.item) - tie(b.item)).slice(0, 5);
+    .sort((a, b) => b.score - a.score || !!a.item.covered - !!b.item.covered || tie(a.item) - tie(b.item)).slice(0, 5);
 }
 
 // Same target = same key. The query counts (?id=, ?v=), but YouTube adds tracking next to v, so v alone decides there.

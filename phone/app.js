@@ -61,6 +61,7 @@ export function errorText(ack, action) {
   if (ack?.error === 'unsupported' && ack.info === 'click_ignored') return 'The site ignored the tap. Use the laptop to click it.';
   if (ack?.error === 'unsupported' && ack.info === 'ad_showing') return "Can't seek during an ad.";
   if (ack?.error === 'unsupported' && (ack.info === 'no_selection' || ack.info === 'stale_id')) return 'Press an arrow to select something first.';
+  if (ack?.error === 'unsupported' && ack.info === 'covered') return 'That item is hidden behind a popup or drawer.';
   if (ack?.error === 'unsupported' && ack.info === 'no_items') return 'Nothing clickable found on this page.';
   if (ack?.error === 'unsupported' && ack.info === 'no_history') return `Nothing to go ${action === 'nav.forward' ? 'forward' : 'back'} to.`;
   return ERROR_TEXT[ack?.error] ?? `Failed: ${ack?.error ?? 'unknown error'}`;

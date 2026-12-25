@@ -78,6 +78,11 @@ function unwrap(ctx, r, args = {}) {
   if (r?.ok) return r.info;
   if (r?.info === 'stale_id' || r?.info === 'bad_id') stop(`Id ${args.id ?? ctx.current} is not on the page any more or never existed (last scan had ${ctx.range ?? 'none'}). Call list_clickables or find_clickable again.`);
   if (r?.info === 'no_selection') stop(NO_SELECTION);
+  if (r?.info === 'covered') {
+    const id = args.id ?? ctx.current;
+    const label = ctx.labels?.get(id) ?? (id === ctx.current ? ctx.label : undefined);
+    stop(`${id}${label === undefined ? '' : ` ("${label}")`} is covered by a popup or drawer. Close it first or pick another item.`);
+  }
   if (r?.info === 'password') stop(PASSWORD);
   if (r?.info === 'not_field' || r?.error === 'no_focused_field') stop(`${ctx.current} ("${ctx.label}") is not a text field. Call find_clickable with role "textbox" first.`);
   if (r?.info === 'no_items') stop('There are no clickable items on this page.');
@@ -91,7 +96,9 @@ function unwrap(ctx, r, args = {}) {
 async function scan(ctx) {
   ctx.scanUrl = (await ctx.tabs.get(ctx.tabId)).url; // ids belong to this page
   const info = await send(ctx, 'point.scan');
+  for (const it of info.items) if (it.covered) it.inView = false; // behind a drawer, popup or bar: not on screen to the user
   const nums = info.items.map((it) => Number(it.id.slice(1)));
+  ctx.labels = new Map(info.items.map((it) => [it.id, quoted(it.label)]));
   ctx.range = nums.length ? `c${Math.min(...nums)}–c${Math.max(...nums)}` : null;
   return info;
 }
@@ -164,7 +171,7 @@ const RUN = {
   },
   async list_results({ kind, limit = 10 }, ctx) {
     const { items } = await scan(ctx);
-    return { results: orderResults(items, kind).slice(0, limit).map((it, i) => ({ n: i + 1, ...short(it) })) };
+    return { results: orderResults(items.filter((it) => !it.covered), kind).slice(0, limit).map((it, i) => ({ n: i + 1, ...short(it) })) };
   },
   async move_selector({ id, direction }, ctx) {
     let info = id === undefined ? null : await send(ctx, 'point.select', { id });
