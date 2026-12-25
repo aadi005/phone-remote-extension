@@ -7,7 +7,7 @@ const MALFORMED = 'Your last tool call was malformed. Call a listed tool with a 
 
 // providers: [{label, chat({messages, tools, system, signal})}], the chosen one first, then an optional fallback.
 // goal() -> the first user message. execute(name, args, {emit, signal}) -> tool result. signal: the Stop button.
-export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, signal, timers = globalThis }) {
+export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, signal, timers = globalThis }) {
   const run = new AbortController();
   const abort = (why) => run.abort(why);
   const onStop = () => abort('stopped');
@@ -85,6 +85,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
     }
   } catch (e) {
     if (run.signal.aborted) return fail(run.signal.reason);
+    try { onError(e); } catch { /* a listener must not end the run */ }
     if (e?.name === 'TimeoutError') return fail('timeout');
     return fail(overloaded(String(e?.message ?? e)) ? 'rate_limited' : 'provider_error');
   } finally {

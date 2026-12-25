@@ -211,3 +211,30 @@ test('agent-only point actions are rejected from the phone', () => {
     assert.deepEqual(cmd(a, { id: 'c1', text: 'x' }), { ok: false, error: 'unknown_action' }, a);
   }
 });
+
+test('agent messages: limits, enums, ids and extras (docs/AGENT.md 3.1)', async () => {
+  const P = await import('../../shared/protocol.js');
+  const { TOOLS } = await import('../../extension/agent/tools.js');
+  assert.deepEqual([...P.AGENT_TOOLS].sort(), TOOLS.map((t) => t.name).sort());
+  const dec = (type, payload, id = 'r1') => P.decode(P.encode(type, payload, id));
+  const step = (o) => dec('agent-step', { n: 1, kind: 'call', text: '', ...o });
+  const res = (o) => dec('agent-result', { ok: true, steps: 0, ...o });
+  assert.deepEqual(dec('agent', { text: '  go  ', x: 1 }).msg.payload, { text: 'go' });
+  assert.equal(dec('agent', { text: 'x'.repeat(500) }).ok, true);
+  assert.deepEqual(dec('agent-stop', { x: 1 }).msg.payload, {});
+  assert.deepEqual(dec('agent-confirm', { ok: false, x: 1 }).msg.payload, { ok: false });
+  assert.deepEqual(step({ n: 64, text: 'x'.repeat(300), tool: 'type_text', ok: true, args: {} }).msg.payload, { n: 64, kind: 'call', text: 'x'.repeat(300), tool: 'type_text', ok: true });
+  for (const kind of P.AGENT_STEP_KINDS) assert.equal(step({ kind }).ok, true);
+  assert.deepEqual(res({ steps: 64, reply: 'x'.repeat(300), x: 1 }).msg.payload, { ok: true, steps: 64, reply: 'x'.repeat(300) });
+  for (const error of P.AGENT_ERRORS) assert.equal(res({ ok: false, error }).ok, true);
+  const bad = [
+    dec('agent', { text: '   ' }), dec('agent', { text: 'x'.repeat(501) }), dec('agent', { text: 5 }),
+    dec('agent-confirm', { ok: 'yes' }), step({ n: 0 }), step({ n: 65 }), step({ n: 1.5 }), step({ kind: 'nope' }),
+    step({ text: 'x'.repeat(301) }), step({ text: undefined }), step({ tool: 'rm_rf' }), step({ ok: 1 }),
+    res({ ok: 'y' }), res({ steps: 65 }), res({ steps: -1 }), res({ steps: undefined }), res({ reply: 'x'.repeat(301) }), res({ error: 'nope' }),
+  ];
+  for (const [i, d] of bad.entries()) assert.equal(d.ok, false, `case ${i}`);
+  for (const type of ['agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']) {
+    assert.equal(P.decode(P.encode(type, { text: 'a', ok: true, n: 1, kind: 'final', steps: 1 })).ok, false, `${type} without id`);
+  }
+});

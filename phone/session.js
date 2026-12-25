@@ -32,6 +32,7 @@ export function createSession(deps) {
   let offerSeq = 0; // a newer offer invalidates the in-flight answer of an older one
   let rememberWait = null;
   let voiceId = null; // id of the one voice request in flight (its entry lives in `pending`)
+  let agentId = null; // same for the one agent run
   const pending = new Map();
   const timers = { attempt: null, sig: null, retry: null, ice: null, ping: null, close: null };
 
@@ -44,6 +45,7 @@ export function createSession(deps) {
     for (const [, p] of pending) { clearTimer(p.timer); p.resolve({ ok: false, error }); }
     pending.clear();
     voiceId = null;
+    agentId = null;
   }
   function teardownPeer() {
     stop('attempt'); stop('ice'); stop('ping');
@@ -215,13 +217,19 @@ export function createSession(deps) {
     if (type === 'state') deps.onState(payload);
     else if (type === 'ack') {
       const p = pending.get(id);
-      if (p && !p.voice) { clearTimer(p.timer); pending.delete(id); p.resolve(payload); }
+      if (p && !p.voice && !p.agent) { clearTimer(p.timer); pending.delete(id); p.resolve(payload); }
     } else if (type === 'voice-delta') { // only the in-flight voice request; unknown ids and late deltas are dropped
       const p = pending.get(id);
       if (p?.voice) { try { p.onDelta?.(payload); } catch { /* a faulty UI callback must not break the link */ } }
     } else if (type === 'voice-result') {
       const p = pending.get(id);
       if (p?.voice) { clearTimer(p.timer); pending.delete(id); voiceId = null; p.resolve(payload); }
+    } else if (type === 'agent-step') {
+      const p = pending.get(id);
+      if (p?.agent) { try { p.onStep?.(payload); } catch { /* a faulty UI callback must not break the link */ } }
+    } else if (type === 'agent-result') {
+      const p = pending.get(id);
+      if (p?.agent) { clearTimer(p.timer); pending.delete(id); agentId = null; p.resolve(payload); }
     } else if (type === 'remembered') { // T17: the laptop stored the pairing
       if (rememberWait) { clearTimer(rememberWait.timer); rememberWait.resolve({ ok: true, label: payload.label }); rememberWait = null; }
     } else if (type === 'ping') peer?.send(encode('pong', {}));
@@ -258,6 +266,11 @@ export function createSession(deps) {
     phase = 'stopped';
     stopAll(); teardownPeer(); closeSignaling(); flushPending('disconnected');
     screen('p2p_failed', { reason, remote, diag });
+  }
+
+  function sendRun(type, payload, id) {
+    if (phase !== 'connected' || !peer) return false;
+    try { return !!peer.send(encode(type, payload, id)); } catch { return false; }
   }
 
   return {
@@ -298,6 +311,29 @@ export function createSession(deps) {
         if (!sent) end({ ok: false, error: 'disconnected' });
       });
     },
+    // Point agent (docs/AGENT.md). onStep({n, kind, text, tool?, ok?}) per step. -> the agent-result payload {ok, reply?, steps,
+    // error?}, or a local {ok:false, error} like sendVoice. A sent request's promise has .id, for agentStop/agentConfirm.
+    sendAgent(text, { onStep } = {}) {
+      const t = typeof text === 'string' ? text.trim() : '';
+      if (t.length < 1 || t.length > MAX_VOICE_CHARS) return Promise.resolve({ ok: false, error: 'bad_text' });
+      if (phase !== 'connected' || !peer) return Promise.resolve({ ok: false, error: 'disconnected' });
+      if (agentId !== null) return Promise.resolve({ ok: false, error: 'busy' });
+      const id = String(++nextId);
+      let msg;
+      try { msg = encode('agent', { text: t }, id); } catch { return Promise.resolve({ ok: false, error: 'bad_text' }); }
+      const run = new Promise((resolve) => {
+        const end = (r) => { clearTimer(timer); pending.delete(id); if (agentId === id) agentId = null; resolve(r); };
+        const timer = setTimer(() => end({ ok: false, error: 'timeout' }), T.agentTimeoutMs);
+        pending.set(id, { resolve, timer, agent: true, onStep });
+        agentId = id;
+        let sent = false;
+        try { sent = peer.send(msg); } catch { /* a throwing transport counts as a failed send */ }
+        if (!sent) end({ ok: false, error: 'disconnected' });
+      });
+      return Object.assign(run, { id });
+    },
+    agentStop(id) { return sendRun('agent-stop', {}, id); }, // -> whether it was sent
+    agentConfirm(id, ok) { return sendRun('agent-confirm', { ok: ok === true }, id); },
     // T17: ask the laptop to remember this pairing. -> {ok:true,label?} once it confirmed, else {ok:false,error}. Never rejects.
     remember(label) {
       if (phase !== 'connected' || !peer) return Promise.resolve({ ok: false, error: 'not_connected' });

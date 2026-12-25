@@ -24,6 +24,7 @@ let current = null; // {id, stop: AbortController} of the run in progress
 export const forgetAgentTab = (tabId) => memory.delete(tabId);
 globalThis.chrome?.tabs?.onRemoved?.addListener(forgetAgentTab);
 export function stopAgent(id) { if (current && current.id === id) current.stop.abort(); }
+export function stopAllAgents() { current?.stop.abort(); }
 
 // Posts {kind:'agent-step', id, step} per step, then one {kind:'agent-result', id, ok, reply, steps, error?}.
 // confirm({label, action}, {id, signal}) -> Promise<boolean> is the human's answer (wired to the phone later).
@@ -36,6 +37,9 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
   // The phone waits for a result: if one cannot be posted, try a minimal one. A second failure means offscreen is gone.
   const post = (m) => { try { raw(clean(m)); } catch { try { if (m.kind === 'agent-result') raw({ kind: m.kind, ok: false, steps: 0, error: 'provider_error' }); } catch { /* gone */ } } };
   const done = ({ ok = false, reply = '', steps = 0, error }) => post({ kind: 'agent-result', ok, reply: reply.slice(0, 300), steps, ...(error && { error }) });
+  // Last failure for the laptop only (session storage, never posted). Keys removed, URL queries stripped, bounded.
+  const store = (run) => { try { Promise.resolve(run(chromeApi.storage?.session)).catch(() => {}); } catch { /* never throw */ } };
+  const note = (error, e) => store((s) => s?.set?.({ agentLastError: { at: Date.now(), error, message: scrub(keys.reduce(redact, String(e?.message ?? e)), 300) } }));
   const goalText = typeof text === 'string' ? text.trim() : '';
   if (!goalText || goalText.length > 500) return done({ error: 'bad_text' });
   if (current) return done({ error: 'busy' });
@@ -90,11 +94,15 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
         selected: item && { id: item.id, role: item.role, label: scrub(item.label) }, earlier: memory.get(tabId) });
     };
 
-    const result = await runAgent({ providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
+    let cause;
+    const result = await runAgent({ onError: (e) => { cause = e; }, providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
       signal: stop.signal, timers, onStep: (step) => post({ kind: 'agent-step', step }) });
     memory.set(tabId, [...(memory.get(tabId) ?? []), { goal: goalText, reply: scrub(keys.reduce(redact, result.reply || `failed: ${result.error}`), 200) }].slice(-3));
+    if (result.ok) store((s) => s?.remove?.('agentLastError'));
+    else if (cause !== undefined) note(result.error, cause);
     done(result);
-  } catch {
+  } catch (e) {
+    note('provider_error', e);
     done({ error: 'provider_error' }); // e.g. storage or tabs failed
   } finally {
     current = null;

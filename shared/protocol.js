@@ -15,9 +15,15 @@ export const ERRORS = Object.freeze([
   'autoplay_blocked', 'unsupported', 'main_unavailable', 'rate_limited', 'not_skippable_yet',
   'needs_trusted',
 ]);
-export const MSG_TYPES = Object.freeze(['auth', 'proof', 'auth-ok', 'cmd', 'ack', 'state', 'ping', 'pong', 'bye', 'remember', 'remembered', 'voice', 'voice-delta', 'voice-result']);
+export const MSG_TYPES = Object.freeze(['auth', 'proof', 'auth-ok', 'cmd', 'ack', 'state', 'ping', 'pong', 'bye', 'remember', 'remembered', 'voice', 'voice-delta', 'voice-result', 'agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']);
 export const MAX_VOICE_CHARS = 500;
 export const VOICE_ERRORS = Object.freeze(['bad_text', 'busy', 'rate_limited', 'no_key', 'provider_error', 'invalid_output', 'timeout']);
+// Point agent (docs/AGENT.md 3.1). AGENT_TOOLS must list the names in extension/agent/tools.js (this file has no imports).
+export const AGENT_TOOLS = Object.freeze(['list_clickables', 'find_clickable', 'list_results', 'move_selector', 'click_selected', 'type_text']);
+export const AGENT_STEP_KINDS = Object.freeze(['model', 'call', 'result', 'confirm', 'final', 'error']);
+export const AGENT_ERRORS = Object.freeze([...VOICE_ERRORS, 'stopped', 'max_steps', 'needs_permission', 'restricted_page']);
+export const MAX_AGENT_STEPS = 64;
+export const MAX_AGENT_TEXT = 300; // step text and reply
 export const SPECIAL_KEYS = Object.freeze([
   'Enter', 'Backspace', 'Delete', 'Tab', 'ShiftTab',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Escape',
@@ -171,6 +177,34 @@ export function decode(raw) {
       if (ran !== undefined) out.payload.ran = ran;
       break;
     }
+    // Point agent (docs/AGENT.md 3.1): every message carries the run id.
+    case 'agent': {
+      if (out.id === undefined || typeof p.text !== 'string') return fail('bad_payload');
+      const text = p.text.trim();
+      if (text.length < 1 || text.length > MAX_VOICE_CHARS) return fail('bad_payload');
+      out.payload = { text };
+      break;
+    }
+    case 'agent-stop':
+      if (out.id === undefined) return fail('bad_payload');
+      out.payload = {};
+      break;
+    case 'agent-confirm':
+      if (out.id === undefined || typeof p.ok !== 'boolean') return fail('bad_payload');
+      out.payload = { ok: p.ok };
+      break;
+    case 'agent-step':
+      if (out.id === undefined || !Number.isInteger(p.n) || p.n < 1 || p.n > MAX_AGENT_STEPS || !AGENT_STEP_KINDS.includes(p.kind)
+        || typeof p.text !== 'string' || p.text.length > MAX_AGENT_TEXT
+        || (p.tool !== undefined && !AGENT_TOOLS.includes(p.tool)) || (p.ok !== undefined && typeof p.ok !== 'boolean')) return fail('bad_payload');
+      out.payload = { n: p.n, kind: p.kind, text: p.text, ...(p.tool !== undefined && { tool: p.tool }), ...(p.ok !== undefined && { ok: p.ok }) };
+      break;
+    case 'agent-result':
+      if (out.id === undefined || typeof p.ok !== 'boolean' || !Number.isInteger(p.steps) || p.steps < 0 || p.steps > MAX_AGENT_STEPS
+        || (p.reply !== undefined && (typeof p.reply !== 'string' || p.reply.length > MAX_AGENT_TEXT))
+        || (p.error !== undefined && !AGENT_ERRORS.includes(p.error))) return fail('bad_payload');
+      out.payload = { ok: p.ok, steps: p.steps, ...(p.reply !== undefined && { reply: p.reply }), ...(p.error !== undefined && { error: p.error }) };
+      break;
     // T17: phone asks the laptop to remember this pairing; the laptop confirms once it stored it. Labels are display names.
     case 'remember':
     case 'remembered':

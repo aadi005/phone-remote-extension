@@ -4,7 +4,7 @@
 // Port messages follow PLAN 2.3. Never logs k, tokens or SDP.
 import { joinToken } from '../shared/pairing.js';
 import { clientMsg } from '../shared/signal.js';
-import { encode, decode, createRateLimiter, PING_INTERVAL_MS } from '../shared/protocol.js';
+import { encode, decode, createRateLimiter, PING_INTERVAL_MS, AGENT_TOOLS, MAX_AGENT_STEPS, MAX_AGENT_TEXT } from '../shared/protocol.js';
 import { wrapOffer, checkAnswer } from './sdp-mac.js';
 
 const MAX_MISSED_PINGS = 3;
@@ -216,16 +216,26 @@ export function createController(deps) {
     } else if (type === 'voice') {
       if (!allowed || !voiceLimiter.allow()) host.send(encode('voice-result', { ok: false, error: 'rate_limited' }, id));
       else send({ kind: 'voice', id, text: payload.text });
+    } else if (type === 'agent') { // shares the voice quota: both cost provider calls
+      if (!allowed || !voiceLimiter.allow()) host.send(encode('agent-result', { ok: false, steps: 0, error: 'rate_limited' }, id));
+      else send({ kind: 'agent', id, text: payload.text });
     } else if (!allowed) {
       // drop
     } else if (type === 'ping') host.send(encode('pong', {}));
+    else if (type === 'agent-stop') send({ kind: 'agent-stop', id });
+    else if (type === 'agent-confirm') send({ kind: 'agent-confirm', id, ok: payload.ok });
     else if (type === 'bye') connectionLost('phone_bye');
     else if (type === 'remember') send({ kind: 'remember', label: payload.label ?? '' }); // T17: SW stores k, then confirms
   }
 
-  // Picks fields (like ack), encodes, and re-decodes: the phone is never sent what its decoder would reject.
+  // Encodes and re-decodes: the phone is never sent what its decoder would reject. Throws when oversize.
+  function checked(kind, p, id) {
+    const s = encode(kind, p, id);
+    return decode(s).ok ? s : null;
+  }
+  // Picks fields (like ack).
   function relayVoice(m) {
-    const ok = (p) => { const s = encode(m.kind, p, m.id); return decode(s).ok ? s : null; };
+    const ok = (p) => checked(m.kind, p, m.id);
     const p = m.kind === 'voice-delta' ? { text: m.text, attempt: m.attempt } : { ok: !!m.ok };
     if (m.kind === 'voice-result') {
       if (m.reply != null) p.reply = m.reply;
@@ -236,6 +246,29 @@ export function createController(deps) {
     try { s = ok(p); } catch { /* oversize */ }
     if (s === null && m.kind === 'voice-result') {
       try { s = ok({ ok: false, error: 'provider_error' }); } catch { /* ignore */ }
+    }
+    if (s !== null) host.send(s);
+  }
+
+  // The SW's step is the loop's full one: only the DataChannel fields go on. Steps are capped here; slot 64 is kept for
+  // the final/error step. A tool name the model invented is left out.
+  function relayAgent(m) {
+    let p;
+    if (m.kind === 'agent-step') {
+      const step = m.step ?? {};
+      if (step.kind !== 'final' && step.kind !== 'error' && step.n >= MAX_AGENT_STEPS) return;
+      p = { n: Math.min(step.n, MAX_AGENT_STEPS), kind: step.kind, text: String(step.text ?? '').slice(0, MAX_AGENT_TEXT) };
+      if (AGENT_TOOLS.includes(step.tool)) p.tool = step.tool;
+      if (typeof step.result?.ok === 'boolean') p.ok = step.result.ok;
+    } else {
+      p = { ok: !!m.ok, steps: Math.min(m.steps, MAX_AGENT_STEPS) };
+      if (m.reply != null) p.reply = m.reply;
+      if (m.error != null) p.error = m.error;
+    }
+    let s = null;
+    try { s = checked(m.kind, p, m.id); } catch { /* oversize */ }
+    if (s === null && m.kind === 'agent-result') {
+      try { s = checked(m.kind, { ok: false, steps: 0, error: 'provider_error' }, m.id); } catch { /* ignore */ }
     }
     if (s !== null) host.send(s);
   }
@@ -287,6 +320,10 @@ export function createController(deps) {
         case 'voice-delta':
         case 'voice-result':
           if (authed && host?.isOpen) relayVoice(m);
+          return;
+        case 'agent-step':
+        case 'agent-result':
+          if (authed && host?.isOpen) relayAgent(m);
           return;
         case 'remembered': // SW stored the pairing: tell the phone it may keep its copy too
           if (authed && host?.isOpen) {

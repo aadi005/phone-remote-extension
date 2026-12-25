@@ -357,3 +357,55 @@ test('general limiter exhausted: voice is refused without using voice quota', as
   for (let i = 0; i < 10; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `h${i}`));
   assert.equal(h.sent.filter((m) => m.kind === 'voice').length, 10);
 });
+
+const ofKind = (h, ...kinds) => h.sent.filter((m) => kinds.includes(m.kind));
+const phoneGot = (h) => decode(h.host().sent.at(-1)).msg;
+
+test('agent: ignored before auth; relayed once authed; oversize and invalid dropped; shares the voice quota', async () => {
+  const h = harness();
+  await h.init();
+  await h.fromSig({ t: 'peer-joined' });
+  await h.answer();
+  h.host().o.onState({ kind: 'dc-open' });
+  h.host().o.onMessage(encode('agent', { text: 'go' }, 'a0'));
+  h.ctl.onSwMessage({ kind: 'agent-result', id: 'a0', ok: true, steps: 1 });
+  assert.equal(ofKind(h, 'agent').length, 0);
+  await h.phoneAuth();
+  h.host().o.onMessage(encode('agent', { text: ' buy it ' }, 'a1'));
+  h.host().o.onMessage(encode('agent-confirm', { ok: true }, 'a1'));
+  h.host().o.onMessage(encode('agent-stop', {}, 'a1'));
+  assert.deepEqual(ofKind(h, 'agent', 'agent-confirm', 'agent-stop'),
+    [{ kind: 'agent', id: 'a1', text: 'buy it' }, { kind: 'agent-confirm', id: 'a1', ok: true }, { kind: 'agent-stop', id: 'a1' }]);
+  const before = h.sent.length;
+  h.host().o.onMessage(JSON.stringify({ v: 1, type: 'agent', id: 'big', payload: { text: 'x'.repeat(5000) } }));
+  h.host().o.onMessage(JSON.stringify({ v: 1, type: 'agent', id: 'long', payload: { text: 'x'.repeat(501) } }));
+  h.host().o.onMessage(encode('agent-step', { n: 1, kind: 'final', text: 'from phone' }, 'a1'));
+  assert.equal(h.sent.length, before);
+  for (let i = 0; i < 4; i++) h.host().o.onMessage(encode('agent', { text: 'x' }, `b${i}`));
+  for (let i = 0; i < 5; i++) h.host().o.onMessage(encode('voice', { text: 'x' }, `v${i}`));
+  h.host().o.onMessage(encode('agent', { text: 'x' }, 'a11'));
+  assert.equal(ofKind(h, 'agent', 'voice').length, 10);
+  assert.deepEqual([phoneGot(h).type, phoneGot(h).payload], ['agent-result', { ok: false, steps: 0, error: 'rate_limited' }]);
+  h.host().o.onMessage(encode('agent-stop', {}, 'a1')); // stop is not under the voice quota
+  assert.equal(ofKind(h, 'agent-stop').length, 2);
+});
+
+test('agent-step / agent-result: only DataChannel fields, cut text, 64-step cap, fallback result', async () => {
+  const h = harness();
+  await toConnected(h);
+  const step = (s) => { const n = h.host().sent.length; h.ctl.onSwMessage({ kind: 'agent-step', id: 'a1', step: s }); return h.host().sent.length > n ? phoneGot(h).payload : null; };
+  assert.deepEqual(step({ n: 2, kind: 'result', tool: 'type_text', result: { ok: false, error: 'e' }, text: 'é'.repeat(5000) }), { n: 2, kind: 'result', text: 'é'.repeat(300), tool: 'type_text', ok: false });
+  assert.deepEqual(step({ n: 3, kind: 'call', tool: 'delete_everything', args: { a: 1 }, text: '{}' }), { n: 3, kind: 'call', text: '{}' });
+  assert.equal(step({ n: 63, kind: 'call', text: '' }).n, 63);
+  assert.equal(step({ n: 64, kind: 'result', text: '' }), null);
+  assert.equal(step({ n: 70, kind: 'confirm', text: '' }), null);
+  assert.equal(step({ n: 80, kind: 'final', text: 'done' }).n, 64);
+  assert.equal(step({ n: 80, kind: 'error', text: 'timeout' }).n, 64);
+  assert.equal(step({ kind: 'call', text: '' }), null);
+  assert.equal(step(undefined), null);
+  const result = (m) => { h.ctl.onSwMessage({ kind: 'agent-result', id: 'a1', ...m }); return phoneGot(h).payload; };
+  assert.deepEqual(result({ ok: true, reply: 'ok', steps: 90 }), { ok: true, steps: 64, reply: 'ok' });
+  const fallback = { ok: false, steps: 0, error: 'provider_error' };
+  assert.deepEqual(result({ ok: true, reply: 'é'.repeat(5000), steps: 1 }), fallback);
+  assert.deepEqual(result({ ok: false, steps: 1, error: 'secret text' }), fallback);
+});

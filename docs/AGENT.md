@@ -90,6 +90,11 @@ New message types (id required on all):
 - Offscreen→SW: `{kind:'agent', id, text}`, `{kind:'agent-stop', id}`, `{kind:'agent-confirm', id, ok}`.
 - SW→offscreen: `agent-step` and `agent-result`; offscreen re-encodes and decodes before sending (like
   `relayVoice`), falling back to `{ok:false, error:'provider_error'}`.
+- Offscreen drops non-final steps from n 64 on (final/error are sent as n 64) and cuts step text to 300.
+- The phone's confirm step is the loop's own; no answer within 30 s is a no. Ending the session or asking for a new
+  QR stops the run.
+- A failed run's cause stays on the laptop: `storage.session.agentLastError = {at, error, message}`, keys and URL
+  queries removed, cleared by the next successful run.
 - Side panel↔SW: port `agent-panel`, accepted only when `sender.id === runtime.id` and the URL is the panel page.
   SW pushes full step JSON (local only) and confirm requests; the panel can answer `agent-confirm`.
 
@@ -193,8 +198,6 @@ Error strings (exact, built in `tools.js`):
   3-step chain with full history checked on each call, invalid-call streak, 12-step cap, stop, timeout,
   fallback, keys never in steps.
 - **P6 `feat/agent-relay`:** protocol `agent*` types, controller relay + limiter, session port kinds, confirm.
-  TODO: cap steps at 64 at the DataChannel boundary (the loop does not; keep the last one for final/error).
-  TODO: keep the run's provider error on the laptop as `agentLastError`.
 - **P7a `refactor/phone-mic`:** move mic code into `phone/mic.js`, behaviour unchanged.
 - **P7b `feat/agent-phone`:** goal box + mic, step cards, Stop, Confirm/Cancel sheet.
 - **P8 `feat/agent-sidepanel`:** side panel (live steps, Confirm, Copy as Markdown), popup button, panel port.
