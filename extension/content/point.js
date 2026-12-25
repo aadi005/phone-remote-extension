@@ -15,6 +15,8 @@
   const FIELD = `${ENTRY},[role="textbox"],[role="searchbox"],[role="combobox"]`;
   const SUBMIT = 'button[type=submit],input[type=submit],input[type=image],button:not([type])';
   const CARD = 'li,article,[data-component-type],[data-asin],ytd-rich-item-renderer,ytd-video-renderer';
+  const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
+  const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
   const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i;
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const MAX = 400;
@@ -121,6 +123,9 @@
         || /^(q|search_query)$/.test(attr(el, 'name')) || /search/i.test(attr(el, 'placeholder'))),
       risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),
+      // Enter in this field presses the form's button: form.elements also holds buttons tied by form="id".
+      form_risky: !!form && el.matches(FIELD) && [...form.querySelectorAll(SUBMIT), ...(form.elements || [])].some((b) => b.matches(SUBMIT) && isRisky(b)),
+      heading: !!(up(el, (n) => n.matches(HEADING)) || el.querySelector?.(HEADING)) || titled(el) || titled(parentOf(el)),
     };
   }
   const brief = (el) => ({ id: idOf(el), role: role(el), label: label(el).slice(0, 60) });

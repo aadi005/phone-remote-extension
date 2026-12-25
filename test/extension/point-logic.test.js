@@ -204,3 +204,14 @@ test('type: fills the field; submit falls back to a safe button only when the UR
   await e.run('point.type', { text: 'tie', submit: true });
   assert.ok(!go.events.includes('click'));
 });
+
+test('scan flags title links and fields whose Enter presses a risky button', async () => {
+  const field = h('input', {}, [0, 0, 50, 20]), order = h('button', {}, [0, 30, 50, 20], 'Place order');
+  const form = h('form', {}, [0, 0, 100, 60], [field, order]);
+  field.form = form;
+  const titled = h('h3', {}, [0, 100, 100, 20], [h('a', { href: '/a' }, [0, 100, 50, 20], 'Title')]);
+  const plain = h('a', { href: '/b' }, [0, 200, 50, 20], 'Plain');
+  const e = env([form, titled, plain]);
+  const by = Object.fromEntries((await e.scan()).items.map((i) => [i.label || 'field', i]));
+  assert.deepEqual([by.field.form_risky, by.Title.heading, by.Plain.heading, by.Plain.form_risky], [true, true, false, false]);
+});

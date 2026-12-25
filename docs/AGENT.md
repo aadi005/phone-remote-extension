@@ -104,7 +104,7 @@ in_view}`.
    `role=searchbox|combobox`, `name=q|search_query`, placeholder "search") rank higher when the query says search.
 3. **`list_results`** `{kind?: any|video, limit?: 1..20 (default 10)}` → `{results:[{n, id, label}]}`. Main-region
    links (or `other` with no main landmark), no ads, title links first (in or around a heading, or id/class
-   contains title/heading), de-duplicated by path, sorted top then left. For "the 3rd result".
+   contains title/heading), one per target (path + query; `v` alone on `/watch`), sorted top then left. For "the 3rd result".
 4. **`move_selector`** `{id?: ^c[0-9]{1,5}$, direction?: up|down|left|right}`, exactly one → `{selected, scrolled}`.
 5. **`click_selected`** `{id?}` → `{clicked:{id,label}, navigated, page}`; waits for the page to settle.
 6. **`type_text`** `{text: string 1..200, submit?: boolean, id?}` → `{typed_into, submitted, navigated, page}`.
@@ -135,7 +135,7 @@ Error strings (exact, built in `tools.js`):
   searchbox, combobox, textbox), `[contenteditable]`, `[onclick]`, `[tabindex>=0]`. Visible only (area > 0, not
   hidden, opacity > 0); keep the outermost of nested clickables, except a wrapper that would hide a text field (or an
   `onclick`/`tabindex`-only one holding real controls); at most 400 items (nearest the screen). Password inputs can be
-  selected with the D-pad but are left out of `point.scan` and `point.state`. P4 adds a title-link hint.
+  selected with the D-pad but are left out of `point.scan` and `point.state`. `heading` marks title links; `form_risky` marks a field whose form has a risky button.
 - **Labels:** aria-label, innerText, title, img alt, placeholder, name; whitespace collapsed; 80 chars; never values.
 - **Region:** nearest landmark (header/nav → nav, aside → side, footer, main). **Ads:** `[id^=ad-]`,
   `[class*=ad-slot]`, `ytd-ad-slot-renderer`, or a "Sponsored" badge.
