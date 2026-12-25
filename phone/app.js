@@ -58,6 +58,8 @@ export function errorText(ack) {
   if (ack?.error === 'unsupported' && ack.info === 'not_skipped') return "The ad did not skip. Try again.";
   if (ack?.error === 'unsupported' && ack.info === 'click_ignored') return 'The site ignored the tap. Use the laptop to click it.';
   if (ack?.error === 'unsupported' && ack.info === 'ad_showing') return "Can't seek during an ad.";
+  if (ack?.error === 'unsupported' && (ack.info === 'no_selection' || ack.info === 'stale_id')) return 'Press an arrow to select something first.';
+  if (ack?.error === 'unsupported' && ack.info === 'no_items') return 'Nothing clickable found on this page.';
   return ERROR_TEXT[ack?.error] ?? `Failed: ${ack?.error ?? 'unknown error'}`;
 }
 
@@ -116,6 +118,7 @@ function showTab(id) {
     panel.hidden = !on;
     $(`tab-${t.id}`).setAttribute('aria-selected', String(on));
     if (on && !mounted.has(t.id)) { mounted.add(t.id); t.mount(panel); }
+    if (on) t.show?.(); // every time the tab is opened (after mount)
   }
 }
 

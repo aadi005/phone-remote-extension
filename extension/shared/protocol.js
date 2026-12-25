@@ -71,6 +71,11 @@ export const ACTIONS = Object.freeze({
   'zoom.out': none,
   'zoom.reset': none,
   'zoom.set': (a) => (inRange(a.factor, ZOOM_MIN, ZOOM_MAX) ? { factor: a.factor } : null),
+  // Point D-pad (docs/AGENT.md 3.1). The agent-only point.* content actions stay out on purpose.
+  'point.show': none,
+  'point.move': (a) => (['up', 'down', 'left', 'right'].includes(a.dir) ? { dir: a.dir } : null),
+  'point.click': none,
+  'point.clear': none,
 });
 
 function gestureOk(g) {
