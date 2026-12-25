@@ -1,6 +1,6 @@
 # Point agent: control any website by voice from the phone
 
-Status: plan. The phone gets a **Point** tab: a D-pad (up/down/left/right) and OK to move a highlight ring over
+Status: built (P1–P9); demo runs are in [logs/agent-runs](../logs/agent-runs). The phone has a **Point** tab: a D-pad (up/down/left/right) and OK to move a highlight ring over
 the page's clickable items and click, plus a mic/text box for goals such as "search YouTube for how to tie a tie
 and open the 3rd video". An LLM runs in a loop in the service worker (SW), calling page tools that scan,
 highlight, click and type. Every step (model text, tool call, tool result) is shown on the phone and in a Chrome

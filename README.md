@@ -44,19 +44,54 @@ The manifest `key` pins the extension id, so every unpacked install gets the sam
 it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_IDS` in
 `signaling/wrangler.toml`). The `key` is a public key, not a secret.
 
-## Point (D-pad)
+## Agent (Point tab)
 
-The phone's **Point** tab moves a highlight ring over the page's clickable items with arrow buttons; **OK** clicks
-the highlighted one. It needs access to the site, like the other controls.
+An LLM (Gemini, DeepSeek as fallback) controls the current tab. It runs in a loop with the full history of the run:
+it calls a page tool, reads the result and decides the next step. Every step is shown on the phone and in the side
+panel. Risky clicks (buy, delete, send, ...) wait for your Confirm. Design: [docs/AGENT.md](docs/AGENT.md).
 
-## Agent panel
+**Use it:** save an API key (see Voice commands below) and choose **Enable on all sites** in the popup. Then:
 
-In the popup, **Open agent panel** opens Chrome's side panel. It shows each run of the Point agent live: the model's
-text, every tool call with its full arguments, every result, confirm prompts (with Confirm and Cancel) and the final
-reply. **Copy run as Markdown** copies the whole run for the logs, with API keys and URL queries and hashes removed,
-and email addresses and numbers of 6 or more digits replaced. The log contains page titles and item labels: record in
-a logged-out profile and read it before committing.
-The last 5 runs are kept in memory only. The `sidePanel` permission is for this panel.
+- **D-pad** (phone, **Point** tab): arrows move a highlight ring over the page's clickable items, **OK** clicks.
+  Back, Forward, Reload, Show and Clear are there too. No LLM involved.
+- **Goal box** (same tab, type or mic): for example "search Alan Turing and open the article". Step cards stream in,
+  with Stop.
+- **Side panel** (popup, **Open agent panel**): the last 5 runs (kept in memory only) with full tool arguments and
+  results, and Confirm/Cancel. **Copy run as Markdown** makes the logs below, with API keys and URL queries and hashes
+  removed, and email addresses and numbers of 6 or more digits replaced. The `sidePanel` permission is for this panel.
+
+| Tool | What it does |
+| --- | --- |
+| `list_clickables` | List clickable items, by label text, page area or visibility |
+| `find_clickable` | Up to 5 items whose label matches a query |
+| `list_results` | Numbered content results without ads ("the 3rd result") |
+| `move_selector` | Highlight an item by id or step up/down/left/right, without clicking |
+| `click_selected` | Click the highlighted item or an id |
+| `type_text` | Type the user's own words, optionally submit |
+| `navigate` | Back, forward or reload |
+
+**Examples** (real runs, logged-out profile, `gemini-3.5-flash-lite`)
+
+| Goal | Site | Tools used, in order | Log |
+| --- | --- | --- | --- |
+| go to the search bar | YouTube | `find_clickable`, `move_selector` | [01](logs/agent-runs/01-youtube-go-to-search-bar.md) |
+| search how to tie a tie and open the 3rd video | YouTube | `find_clickable`, `type_text`, `list_results`, `click_selected` | [02](logs/agent-runs/02-youtube-search-tie-a-tie.md) |
+| search Alan Turing and open the article | Wikipedia | `find_clickable`, `type_text` | [03](logs/agent-runs/03-wikipedia-search-alan-turing.md) |
+| go back | Wikipedia | `navigate` | [04](logs/agent-runs/04-wikipedia-go-back.md) |
+| select the Talk tab | Wikipedia | `find_clickable`, `move_selector` | [05](logs/agent-runs/05-wikipedia-select-talk-tab.md) |
+| search repositories for webrtc and open the 2nd result | GitHub | `find_clickable`, `list_clickables`, `click_selected`, `find_clickable`, `type_text`, `list_results`, `click_selected` | [06](logs/agent-runs/06-github-search-webrtc.md) |
+| search for an electric kettle, open the first result and buy it (buy declined) | Amazon.in | `find_clickable`, `type_text`, `list_results`, `click_selected`, `find_clickable`, `click_selected` | [07](logs/agent-runs/07-amazon-search-kettle.md) |
+
+Known limits:
+
+- A popup that is positioned absolutely (not fixed or sticky) is only partly detected as covering items
+  ([docs/AGENT.md](docs/AGENT.md)).
+- YouTube mixes Shorts into search results, so "the 3rd video" can open a Short
+  ([02](logs/agent-runs/02-youtube-search-tie-a-tie.md)).
+
+**Privacy.** The goal, page titles, paths without queries and item labels go to the LLM; field values and password
+fields are never read. Logs hold titles and labels too: record them in a logged-out profile and read them before
+committing.
 
 ## Voice commands (AI)
 
