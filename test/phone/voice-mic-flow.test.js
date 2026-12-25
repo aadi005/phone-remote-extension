@@ -1,4 +1,4 @@
-// Phone Voice tab mic orchestration (phone/voice.js) over a fake DOM, a fake recognizer and manual timers.
+// Phone Voice tab mic orchestration (phone/voice.js + phone/mic.js) over a fake DOM, a fake recognizer and manual timers.
 // voice.js imports ./app.js (which boots the page), so that import is swapped for a stub.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,7 +36,7 @@ const advance = (ms) => {
   env.now += ms;
   env.timers.forEach((t, i) => { if (t && t.at <= env.now) { env.timers[i] = null; t.f(); } });
 };
-const STOP_WAIT_MS = 2500; // phone/voice.js
+const STOP_WAIT_MS = 2500; // phone/mic.js
 const flush = () => new Promise((r) => setImmediate(r));
 
 await import('../../phone/voice.js');
