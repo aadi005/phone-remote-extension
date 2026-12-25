@@ -17,7 +17,7 @@
   const CARD = 'li,article,[data-component-type],[data-asin],ytd-rich-item-renderer,ytd-video-renderer';
   const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
-  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i;
+  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const MAX = 400;
   const ids = new WeakMap(); // element -> 'c12'
@@ -48,7 +48,7 @@
   function isRisky(el) {
     const names = [attr(el, 'aria-label'), labelledBy(el), attr(el, 'title'), attr(el, 'alt') || el.querySelector?.('img[alt]')?.getAttribute('alt'),
       ...(el.matches(ENTRY) ? [] : [label(el), el.innerText, el.value])]; // never read what a field holds
-    return RISKY.test(names.filter(Boolean).join(' | ').replace(/\s+/g, ' '))
+    return RISKY.test(names.filter(Boolean).join(' | ').normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' '))
       || (el.matches(SUBMIT) && !!(el.form || el.closest?.('form'))?.querySelector('input[type=password]'));
   }
   function role(el) {
@@ -172,8 +172,9 @@
   }
   const fail = (info, error = 'unsupported') => ({ ok: false, error, info });
   const ok = (info) => ({ ok: true, info });
-  const reveal = (el) => { if (!onScreen(el.getBoundingClientRect())) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); };
-  function select(el) { selected = idOf(el); reveal(el); showRing(); }
+  const reveal = (el) => !onScreen(el.getBoundingClientRect()) && (el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true); // -> scrolled
+  function select(el) { selected = idOf(el); const scrolled = reveal(el); showRing(); return scrolled; }
+  const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
   // Focused item, else first on-screen main item, else first on screen.
   function pickDefault(list) {
     const active = PR.keyboard?.deepActive();
@@ -267,16 +268,18 @@
       return ok({ selected: el && !isPassword(el) ? describe(el) : null });
     }
     if (action === 'point.select' || action === 'point.locate') {
-      if (typeof args.id !== 'string' || !/^c[0-9]{1,5}$/.test(args.id)) return fail('bad_id');
+      if (!isId(args.id)) return fail('bad_id');
       const el = byId(args.id);
       if (!el) return fail('stale_id');
       if (action === 'point.locate') { reveal(el); return ok(centre(el)); }
-      select(el);
-      return ok(brief(el));
+      const scrolled = select(el);
+      return ok({ ...brief(el), scrolled });
     }
     if (action === 'point.click' || action === 'point.type') {
       if (action === 'point.type' && (typeof args.text !== 'string' || !args.text || args.text.length > 200
         || (args.submit !== undefined && typeof args.submit !== 'boolean'))) return fail('bad_text');
+      // An agent names the item it checked: a D-pad move in between must not redirect the press.
+      if (args.id !== undefined && args.id !== selected) return fail(isId(args.id) ? 'stale_id' : 'bad_id');
       const el = byId(selected);
       if (!el) return fail(selected ? 'stale_id' : 'no_selection');
       if (action === 'point.type') return type(el, args);

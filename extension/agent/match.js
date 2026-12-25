@@ -1,9 +1,8 @@
 // Pure ranking, ordinals and guards for the Point agent (docs/AGENT.md §4). Items come from point.scan; every string is page data.
-const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i;
+const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
 const words = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/['’]/g, '')
   .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
 export const normalize = (s) => words(s).join(' ');
-const FIELDS = ['textbox', 'searchbox', 'combobox'];
 
 // Best 5: exact label, then prefix, then word overlap; search fields jump up when the query says "search".
 export function rankMatches(items, query, role = 'any') {
@@ -15,7 +14,7 @@ export function rankMatches(items, query, role = 'any') {
     return base + (q.includes('search') && it.search ? 80 : 0);
   };
   const tie = (it) => (it.inView ? 0 : 4) + (it.region === 'main' ? 0 : 2) + (it.ad ? 1 : 0);
-  return items.filter((it) => role === 'any' || it.role === role || (role === 'textbox' && FIELDS.includes(it.role)))
+  return items.filter((it) => role === 'any' || it.role === role || (role === 'textbox' && ['searchbox', 'combobox'].includes(it.role)))
     .map((item) => ({ item, score: score(item) })).filter((m) => m.score > 0)
     .sort((a, b) => b.score - a.score || tie(a.item) - tie(b.item)).slice(0, 5);
 }
@@ -42,14 +41,13 @@ export function orderResults(items, kind = 'any') {
   return [...best.values()].sort((a, b) => !!b.heading - !!a.heading || a.rect.y - b.rect.y || a.rect.x - b.rect.x);
 }
 
-export const isRisky = (item) => !!(item.risky || item.secret_submit || RISKY.test(String(item.label ?? '').replace(/\s+/g, ' ')));
+export const isRisky = (item) => !!(item.risky || item.secret_submit || RISKY.test(String(item.label ?? '').normalize('NFKC').replace(/\p{Cf}/gu, '').replace(/\s+/g, ' ')));
 
 // First word of `text` that the user never said; '' when text has no words at all; null when every word is theirs.
 export function unsaidWord(text, request) {
   const said = new Set(words(request)), typed = words(text);
   return typed.length ? typed.find((w) => !said.has(w)) ?? null : '';
 }
-export const wordsAllowed = (text, request) => unsaidWord(text, request) === null;
 
 // host + path of a web page; never the query string, hash or credentials.
 export function pagePath(url) {

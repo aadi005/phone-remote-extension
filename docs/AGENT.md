@@ -32,8 +32,9 @@ side panel.
   `http://*/*`). Without access the agent returns `needs_permission` and the phone says what to click.
 - **Clicking:** "open/click/play" clicks right away. Risky labels need a human confirm on the phone or in the side
   panel; the model cannot skip it (`click_selected` has no confirm argument). Risky =
-  `/\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i`,
-  or any submit control in a form with a password field. D-pad OK is the user's own intent: no confirm.
+  `/\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i`,
+  or a submit control in a password form (after NFKC, format characters removed). `type_text` with submit also asks
+  when the field is not a search box. D-pad OK is the user's own intent: no confirm.
 - **Untrusted page data:** labels cut to 80 chars; field values and password fields never read or returned;
   `type_text` may only type words from the user's request; incognito and restricted URLs refused; only title and
   path (no query or hash) go to the model.
@@ -46,7 +47,7 @@ side panel.
 
 New:
 - `extension/content/point.js`: scan, ids, ring, D-pad geometry, click, locate, type, state.
-- `extension/agent/match.js` (pure): `rankMatches`, `orderResults`, `isRisky`, `wordsAllowed`, `pagePath`.
+- `extension/agent/match.js` (pure): `rankMatches`, `orderResults`, `isRisky`, `unsaidWord`, `pagePath`.
 - `extension/agent/tools.js`: tool declarations, validators, executors over `route()`, settle, error strings.
 - `extension/agent/loop.js` (pure), `extension/agent/prompt.js`.
 - `extension/background/agent.js`: settings, provider + fallback, abort, confirm wait, per-tab memory, steps.
@@ -122,9 +123,10 @@ Error strings (exact, built in `tools.js`):
 - `c7 ("Home") is not a text field. Call find_clickable with role "textbox" first.`
 - `Refusing to type into a password field.`
 - `type_text may only type words the user said; "foo" is not in the request.`
-- `The user declined clicking "Buy now". Do not retry; tell the user.` (also after 30 s with no answer)
+- `The user declined clicking "Buy now". Do not retry; tell the user.` (also after 30 s with no answer; "declined submitting" for a submit)
 - `No access to this site. Tell the user: on the laptop, click the extension icon and choose "Enable on all sites".`
 - `This page (browser or Web Store page) cannot be controlled.`
+- `There are no clickable items on this page.` / `There is no active tab to control. Tell the user to open a web page.`
 - `The page changed (navigation). Ids from before are gone; call list_clickables again.`
 - `Only 3 tool calls per turn; this one was skipped.`
 

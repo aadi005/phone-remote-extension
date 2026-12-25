@@ -2,42 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TOOLS, validateCall, runTool } from '../../extension/agent/tools.js';
 
-const URL0 = 'https://shop.test/s?k=secretquery#h';
-const item = (id, label, o = {}) => ({ id, role: 'link', label, region: 'main', inView: true, ad: false, rect: { x: 0, y: 0 },
-  href: 'https://shop.test/p?token=secret', ...o });
+const item = (id, label, o = {}) => ({ id, role: 'link', label, region: 'main', inView: true, ad: false, rect: { x: 0, y: 0 }, href: 'https://shop.test/p?token=secret', ...o });
 
 // A fake page behind route() + tabs.get() with a fake clock. o.on[action] overrides the content script's answer.
 function page(items, o = {}) {
-  const p = { sent: [], asked: [], selected: null, url: URL0, t: 0 };
+  const p = { sent: [], asked: [], selected: null, url: 'https://shop.test/s?k=secretquery#h', t: 0 };
   const byId = (id) => items.find((i) => i.id === id);
   const content = {
-    'point.scan': () => ({ ok: true, info: { items, frames_skipped: 1 } }),
-    'point.state': () => ({ ok: true, info: { selected: p.selected?.password ? null : p.selected } }),
-    'point.select': ({ id }) => (byId(id) ? { ok: true, info: (p.selected = byId(id)) } : { ok: false, error: 'unsupported', info: 'stale_id' }),
-    'point.move': () => ({ ok: true, info: { edge: true } }),
-    'point.click': () => ({ ok: true, info: {} }),
+    'point.scan': () => ({ ok: true, info: { items, frames_skipped: 1 } }), 'point.state': () => ({ ok: true, info: { selected: p.selected?.password ? null : p.selected } }),
+    'point.select': ({ id }) => (byId(id) ? { ok: true, info: { ...(p.selected = byId(id)), scrolled: !byId(id).inView } } : { ok: false, error: 'unsupported', info: 'stale_id' }),
+    'point.move': () => ({ ok: true, info: { edge: true } }), 'point.click': () => ({ ok: true, info: {} }),
     'point.type': ({ submit }) => ({ ok: true, info: { submitted: submit } }),
   };
   p.ctx = {
-    tabId: 1, request: 'search for red kettle', ...o.ctx,
-    route: async ({ action, args }) => { p.sent.push(action); return (o.on?.[action] ?? content[action])(args, p); },
+    tabId: 1, request: 'search for red kettle', ...o.ctx, route: async ({ action, args }) => { p.sent.push(action); return (o.on?.[action] ?? content[action])(args, p); },
     tabs: { get: async () => ({ url: p.url, status: 'complete', title: 'shop.test/s?k=secretquery' }) },
-    confirm: async (q) => { p.asked.push(q.label); return o.yes?.(p) ?? false; },
-    settle: { sleep: async (ms) => { p.t += ms; }, now: () => p.t },
+    confirm: async (q) => { p.asked.push(`${q.action} ${q.label}`); return o.yes?.(p) ?? false; }, settle: { sleep: async (ms) => { p.t += ms; }, now: () => p.t },
   };
-  p.run = (name, args) => runTool(name, args, p.ctx);
-  return p;
+  return Object.assign(p, { run: (name, args) => runTool(name, args, p.ctx) });
 }
 const items = [item('c1', 'Home', { region: 'nav' }), item('c2', 'Red kettle https://shop.test/p?sid=secret', { inView: false }),
   item('c3', 'Buy now', { role: 'button' }), item('c4', 'Search', { role: 'searchbox', search: true })];
 const error = async (p, name, args) => (await p.run(name, args)).error;
 
-test('six tools, provider-safe schemas', () => {
+test('six provider-safe tools; validation error strings', () => {
   assert.equal(TOOLS.length, 6);
   assert.ok(!JSON.stringify(TOOLS).includes('additionalProperties'));
-});
-
-test('validation error strings', () => {
+  for (const t of TOOLS) for (const [k, s] of Object.entries(t.parameters.properties)) assert.ok(s.description, `${t.name}.${k}`);
   assert.equal(validateCall('nope', {}), 'Unknown tool "nope". Use one of: list_clickables, find_clickable, list_results, move_selector, click_selected, type_text.');
   assert.equal(validateCall('click_selected', { id: 'x'.repeat(60) }),
     `Invalid arguments for click_selected: id is not an item id like c12 (got "${'x'.repeat(39)}). Schema: {id?: ^c[0-9]{1,5}$}.`);
@@ -47,6 +38,7 @@ test('validation error strings', () => {
     assert.match(validateCall(name, args), new RegExp(`^Invalid arguments for ${name}: .+ \\(got .+\\)\\. Schema: \\{.*\\}\\.$`), name);
   }
   for (const args of [{}, { id: 'c1', direction: 'up' }]) assert.equal(validateCall('move_selector', args), 'move_selector needs exactly one of "id" or "direction".');
+  for (const c of '\u0085\u2028\u2029') assert.match(validateCall('type_text', { text: `a${c}b` }), /has control characters/);
   assert.equal(validateCall('list_clickables'), null);
 });
 
@@ -88,15 +80,15 @@ test('risky click and submit need a human yes, on the same element', async () =>
   assert.ok(!no.sent.includes('point.click'));
   const yes = page(items, { yes: () => true });
   assert.equal((await yes.run('click_selected', { id: 'c3' })).ok, true);
-  assert.deepEqual(yes.asked, ['Buy now']);
+  assert.deepEqual(yes.asked, ['click Buy now']);
   const swapped = page(items, { yes: (p) => { p.url = 'https://shop.test/other'; return true; } });
   assert.equal(await error(swapped, 'click_selected', { id: 'c3' }), 'The page changed (navigation). Ids from before are gone; call list_clickables again.');
   assert.ok(!swapped.sent.includes('point.click'));
   for (const flag of ['secret_submit', 'form_risky']) {
     const p = page([item('c1', 'Note', { role: 'textbox', [flag]: true })]);
     assert.equal((await p.run('type_text', { text: 'kettle', id: 'c1' })).ok, true); // no submit, no question
-    assert.match(await error(p, 'type_text', { text: 'kettle', id: 'c1', submit: true }), /declined/);
-    assert.deepEqual(p.asked, ['Note']);
+    assert.match(await error(p, 'type_text', { text: 'kettle', id: 'c1', submit: true }), /declined submitting "Note"/);
+    assert.deepEqual(p.asked, ['submit Note']);
   }
 });
 
@@ -111,4 +103,26 @@ test('navigation: settles, survives a lost reply on submit, and retires old ids'
   const sent = await page(items, { on: { 'point.type': go(lost) } }).run('type_text', { text: 'red kettle', id: 'c4', submit: true });
   assert.deepEqual([sent.ok, sent.submitted, sent.navigated], [true, true, true]);
   assert.match(await error(page(items, { on: { 'point.type': () => lost } }), 'type_text', { text: 'kettle', id: 'c4', submit: true }), /^The page changed/);
+});
+
+test('unseen navigation retires ids; content errors map; a lost click reply counts only if the URL changed', async () => {
+  const p = page(items);
+  await p.run('list_clickables', {}); p.url = 'https://shop.test/elsewhere';
+  assert.match(await error(p, 'click_selected', { id: 'c1' }), /^The page changed/); // unseen by any tool
+  assert.ok(!p.sent.includes('point.click'));
+  const click = (reply, url) => page(items, { on: { 'point.click': (_, q) => { q.url = url ?? q.url; return { ok: false, ...reply }; } } });
+  for (const [reply, want] of [[{ error: 'no_focused_field' }, /is not a text field/], [{ error: 'unsupported', info: 'bad_id' }, /^Id c1 is not on/],
+    [{ error: 'unsupported', info: 'no_items' }, /^There are no clickable items/], [{ error: 'no_media' }, /^There is no active tab/],
+    [{ error: 'unsupported' }, /^The page changed/]]) assert.match(await error(click(reply), 'click_selected', { id: 'c1' }), want);
+  const r = await click({ error: 'unsupported' }, 'https://shop.test/next').run('click_selected', { id: 'c1' });
+  assert.deepEqual([r.ok, r.navigated], [true, true]);
+});
+
+test('Enter needs a yes outside search boxes only; click and type name the checked item', async () => {
+  const args = [], take = (a) => { args.push(a.id); return { ok: true, info: {} }; };
+  const p = page([item('c1', 'Message', { role: 'textbox' }), item('c2', 'Search', { role: 'searchbox', search: true })], { on: { 'point.type': take, 'point.click': take } });
+  assert.match(await error(p, 'type_text', { text: 'kettle', id: 'c1', submit: true }), /declined submitting "Message"/);
+  assert.equal((await p.run('type_text', { text: 'kettle', id: 'c2', submit: true })).ok, true);
+  await p.run('click_selected', { id: 'c1' });
+  assert.deepEqual([p.asked, args], [['submit Message'], ['c2', 'c1']]);
 });
