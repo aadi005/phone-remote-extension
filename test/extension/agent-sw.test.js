@@ -169,9 +169,9 @@ const results = (steps) => steps.filter((s) => s.kind === 'result').map((s) => s
 const link = (href) => ({ id: 'c1', role: 'link', label: 'Kettle', ...(href && { href }) });
 
 test('a click that opens a tab moves the run there; old ids are refused; the href is not shown', async () => {
-  const cut = `https://shop.test/${'k'.repeat(282)}`; // the content script's 300 limit
-  for (const [href, tab] of [['https://shop.test/k?sid=zzhref', {}], [undefined, {}], [cut, { url: `${cut}kkk` }],
-    ['https://shop.test/go?sid=zzhref', { pendingUrl: 'https://shop.test/go', url: '' }]]) {
+  for (const [href, tab] of [['https://shop.test/k?sid=zzhref', {}], [undefined, {}],
+    ['https://shop.test/k', { url: 'https://shop.test/k/' }], // trailing-slash redirect
+    ['https://www.shop.test/go?sid=zzhref', {}]]) { // same site, another path, www or not
     const w = world({});
     w.selected = link(href);
     const on = opening(w, tab);
@@ -186,9 +186,10 @@ test('a click that opens a tab moves the run there; old ids are refused; the hre
   }
 });
 
-test('not followed: other opener or window, a popup, two tabs, another address, incognito, restricted', async () => {
+test('not followed: other opener or window, a popup, two tabs, another site, incognito, restricted', async () => {
   const cases = [{ opener: 2 }, { windowId: 8 }, { windowId: 9, url: 'https://shop.test/popup' }, { two: true }, { incognito: true },
-    { url: 'chrome://settings' }, { href: 'https://shop.test/other' }, { href: 'https://ads.test/k' }];
+    { url: 'chrome://settings' }, { href: 'https://ads.test/k' }, // redirected to another host
+    { href: 'https://m.shop.test/k' }, { href: 'javascript:void(0)' }];
   for (const { href, ...tab } of cases) {
     const w = world({});
     w.selected = link(href);
