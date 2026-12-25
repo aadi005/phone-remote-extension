@@ -6,6 +6,7 @@ import {
 import { patternCovers } from './permissions.js';
 import { isTabAction, routeTabAction } from './tabctl.js';
 import { trustedRoute, trustedClick, wire as wireTrusted } from './trusted-input.js';
+import { pointClick } from './point.js';
 
 export const CONTENT_FILES = ['content/core.js', 'content/media-generic.js', 'content/scroll.js', 'content/keyboard.js', 'content/point.js'];
 try { wireTrusted(); } catch { /* no chrome.debugger (Store build) */ }
@@ -170,10 +171,12 @@ async function deliverPicked(tabId, action, args, api) {
 }
 
 // Send to the tab honouring the frame strategy. Returns {res} | {err:'no_receiver'|'no_reply'}.
-async function deliver(tabId, action, args, api) {
+async function deliver(tab, action, args, api) {
+  const tabId = tab.id;
   const msg = { pr: 'cmd', action, args };
   const strategy = frameStrategy(action);
   try {
+    if (action === 'point.click') return { res: await pointClick(tab, api) };
     if (strategy === 'all') return { res: await send(api, tabId, undefined, msg) };
     if (strategy === 'top') return { res: await send(api, tabId, 0, msg) };
     const chosen = await getMediaFrame(tabId, api);
@@ -225,11 +228,11 @@ export async function route({ action, args }, chromeApi = globalThis.chrome) {
     if (trusted.res) return trusted.res;
     const addInfo = (r) => (trusted.info && r.ok && r.info === undefined ? { ...r, info: trusted.info } : r);
 
-    let r = await deliver(tab.id, action, args, chromeApi);
+    let r = await deliver(tab, action, args, chromeApi);
     if (r.err === 'no_receiver') { // content script missing: inject if the extension has access, then retry once
       const bad = await ensureInjected(tab.id, chromeApi, tab.url);
       if (bad) return { ok: false, error: bad };
-      r = await deliver(tab.id, action, args, chromeApi);
+      r = await deliver(tab, action, args, chromeApi);
     }
     if (r.err === 'no_reply' && strategy === 'all') r = await deliverPicked(tab.id, action, args, chromeApi);
     if (r.err) {

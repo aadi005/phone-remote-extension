@@ -38,6 +38,7 @@ function h(tag, attrs = {}, rect = null, kids = []) {
     getRootNode: () => ({ getElementById: (id) => el.doc.querySelector(`[id="${id}"]`) }),
     getBoundingClientRect: (p = el.pos, y = p.top - el.win.scrollY) => ({ ...p, top: y, right: p.left + p.width, bottom: y + p.height }),
     checkVisibility: () => !attrs.hidden, scrollIntoView() { el.win.scrollY = el.pos.top - 300; },
+    getClientRects: () => (el.lines || [el.pos]).map((l) => el.getBoundingClientRect(l)),
     focus() { el.doc.activeElement = el; }, select() {}, click() { el.events.push('click'); }, dispatchEvent: (ev) => el.events.push(ev.type) > 0,
     attachShadow: () => ({ appendChild() {} }), appendChild(c) { c.isConnected = true; }, style: { setProperty() {} },
   };
@@ -54,6 +55,9 @@ function env(nodes, { top = true } = {}) {
     activeElement: null, documentElement: h('html'), hasFocus: () => true, execCommand: () => false, addEventListener() {},
     createElement: (t) => h(t), querySelectorAll: (s) => [body, ...body.querySelectorAll('*')].filter((e) => s === '*' || e.matches(s)),
     querySelector: (s) => document.querySelectorAll(s)[0] || null,
+    // topmost = last in document order with a box under the point
+    elementFromPoint: (x, y) => document.querySelectorAll('*').findLast((e) => e.getClientRects()
+      .some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom)) || null,
   };
   const Ev = class { constructor(t) { this.type = t; } };
   const ctx = {
@@ -203,6 +207,37 @@ test('type: fills the field; submit falls back to a safe button only when the UR
   field.form = { addEventListener: (_, f) => { onSubmit = f; }, removeEventListener() {}, querySelector: () => null, requestSubmit: () => onSubmit() };
   await e.run('point.type', { text: 'tie', submit: true });
   assert.ok(!go.events.includes('click'));
+});
+
+test('locate: a point that hits the item; off screen or covered scrolls first; wrapped links use a line box', async () => {
+  const seen = btn('seen', 100), low = btn('low', 2000), under = btn('under', 10), half = btn('half', 790);
+  const link = h('a', { href: '/' }, [0, 200, 400, 60], 'wrapped');
+  link.lines = [{ left: 300, top: 200, width: 100, height: 20 }, { left: 0, top: 240, width: 80, height: 20 }];
+  const e = env([seen, low, under, half, link]);
+  const locate = async (name) => e.run('point.locate', { id: await e.idOf(name) });
+  assert.deepEqual((await locate('seen')).info, { x: 25, y: 110 });
+  assert.deepEqual((await locate('wrapped')).info, { x: 350, y: 210 }); // not the gap at the box centre (200, 230)
+  assert.equal(e.ctx.scrollY, 0);
+  assert.deepEqual((await locate('low')).info, { x: 25, y: 310 });
+  assert.equal(e.ctx.scrollY, 1700);
+  e.ctx.scrollY = 0;
+  assert.deepEqual((await locate('half')).info, { x: 25, y: 310 }); // centre on the bottom edge: off screen
+  // a sticky header over the top 60 px: scrolling frees 'under'; a full-page overlay never does
+  const real = e.ctx.document.elementFromPoint, header = h('div');
+  e.ctx.scrollY = 0;
+  e.ctx.document.elementFromPoint = (x, y) => (y < 60 ? header : real(x, y));
+  assert.deepEqual((await locate('under')).info, { x: 25, y: 310 });
+  e.ctx.document.elementFromPoint = () => header;
+  assert.deepEqual(await locate('seen'), { ok: false, error: 'unsupported', info: 'covered' });
+  // the hit is inside an open shadow root below the item
+  const inner = Object.assign(h('span'), { parentElement: seen });
+  e.ctx.document.elementFromPoint = () => Object.assign(h('div'), { shadowRoot: { elementFromPoint: () => inner } });
+  assert.equal((await locate('seen')).ok, true);
+});
+
+test('ring host has its own top z-index, else page headers paint over the ring', () => {
+  const src = readFileSync(new URL('../../extension/content/point.js', import.meta.url), 'utf8');
+  assert.match(src, /\['position', 'fixed'\], \['z-index', '2147483647'\]\]\) host\.style\.setProperty/);
 });
 
 test('scan flags title links and fields whose Enter presses a risky button', async () => {

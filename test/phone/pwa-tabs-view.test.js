@@ -82,7 +82,7 @@ test('sw: network-first, falls back to cache offline, ignores cross-origin', asy
 test('sw: /index.html is not precached (redirected response) and offline navigation to it gets the cached /', async () => {
   const sw = read('sw.js').toString();
   assert.ok(!/'\/index\.html'/.test(sw.match(/const SHELL = \[([\s\S]*?)\];/)[1]));
-  assert.match(sw, /VERSION = 'v7'/);
+  assert.match(sw, /VERSION = 'v8'/);
   for (const f of ['help.html', 'privacy.html']) assert.ok(!/href="index\.html"/.test(read(f).toString()), f);
   const { listeners, store } = loadSw();
   const fire = (req) => { let p; listeners.fetch({ request: req, respondWith: (x) => { p = x; } }); return p; };

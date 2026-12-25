@@ -24,7 +24,8 @@ side panel.
 - **Ids:** `c1`, `c2`, … assigned when the content script first sees an element (WeakMap element→id, Map
   id→WeakRef). Stable within one document, lost on navigation. The content script owns the selection.
 - **Clicks:** default is scroll into view if off screen, `focus()`, pointer/mouse down/up, `el.click()`. When
-  trusted input is on (dev builds), the SW asks for the element centre (`point.locate`) and uses `trustedClick`.
+  trusted input is on (dev builds), the SW attaches the debugger, asks for a point that hits the element
+  (`point.locate`) and uses `trustedClick`; if something covers it (`covered`), it falls back to the default click.
 - **Typing:** `point.type` focuses the field, selects its text, then `PR.keyboard.handle('key.text', {text,
   _pick:true})` and, for submit, `key.special` Enter. If the URL does not change within 1.5 s it clicks the
   form's submit button or a nearby search button.

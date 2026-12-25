@@ -5,6 +5,7 @@ import {
   isRestrictedUrl, isRestrictedError, originPattern, frameStrategy, chooseTab, applyMediaState, bestFrame, pickKeyFrame,
 } from '../../extension/background/targets.js';
 import { route, noteState, pullState, getMediaFrame, setMediaFrame, _resetForTests, CONTENT_FILES } from '../../extension/background/router.js';
+import { _resetForTests as resetTrusted } from '../../extension/background/trusted-input.js';
 
 test('isRestrictedUrl / isRestrictedError / originPattern', () => {
   for (const u of ['chrome://extensions', 'chrome-extension://abc/x.html', 'about:blank', 'view-source:https://a.b',
@@ -273,4 +274,78 @@ test('manifest: YouTube adapter and its MAIN-world bridge also run in embed ifra
   for (const e of m.content_scripts.filter((x) => x.matches.includes('*://*.youtube.com/*') && x.js.some((f) => /youtube/.test(f))))
     { assert.equal(e.all_frames, true, e.js.join()); assert.ok(e.matches.includes('*://*.youtube-nocookie.com/*'), e.js.join()); }
   assert.ok(m.host_permissions.includes('*://*.youtube-nocookie.com/*'));
+});
+
+// Fake content script for point.*: selection c3 at (10, 20).
+const pointPage = (sel = { id: 'c3', role: 'link', label: 'L'.repeat(80) }) => async (tabId, msg) => {
+  if (msg.action === 'point.state') return { ok: true, info: { selected: sel } };
+  if (msg.action === 'point.locate') return { ok: true, info: { x: 10, y: 20 } };
+  return { ok: true, info: { id: 'c3', role: 'link', label: 'synthetic' } };
+};
+function trustedChrome(handler, { attach = async () => {}, sendCommand } = {}) {
+  const c = fakeChrome({ tabs: act(), handler });
+  c.storage.local = { get: async () => ({ trustedInput: true }), set: async () => {} };
+  c.permissions = { contains: async () => true };
+  const cdp = [];
+  c.debugger = { attach, detach: async () => {}, sendCommand: sendCommand ?? (async (t, m, p) => { cdp.push(p.type); }) };
+  return { c, cdp };
+}
+const actions = (c) => c.calls.filter((x) => x.msg).map((x) => x.msg.action);
+
+test('route point.click: synthetic click through the content script when trusted input is off', async () => {
+  _resetForTests();
+  const c = fakeChrome({ tabs: act(), handler: pointPage() });
+  assert.deepEqual(await route({ action: 'point.click', args: {} }, c), { ok: true, info: { id: 'c3', role: 'link', label: 'synthetic' } });
+  assert.deepEqual(actions(c), ['point.click']);
+  assert.equal(c.calls[0].frameId, 0);
+});
+
+test('route point.click: trusted input clicks the located centre and reports the item', async () => {
+  _resetForTests(); resetTrusted();
+  const { c, cdp } = trustedChrome(pointPage());
+  assert.deepEqual(await route({ action: 'point.click', args: {} }, c), { ok: true, info: { id: 'c3', role: 'link', label: 'L'.repeat(60) } });
+  assert.deepEqual(actions(c), ['point.state', 'point.locate']);
+  assert.deepEqual(cdp, ['mouseMoved', 'mousePressed', 'mouseReleased']);
+  resetTrusted();
+});
+
+test('route point.click: trusted fallbacks (no selection, cannot attach) and a failed click is not repeated', async () => {
+  _resetForTests(); resetTrusted();
+  let t = trustedChrome(pointPage(null));
+  await route({ action: 'point.click', args: {} }, t.c);
+  assert.deepEqual(actions(t.c), ['point.state', 'point.click']);
+
+  resetTrusted();
+  t = trustedChrome(pointPage(), { attach: async () => { throw new Error('Another debugger is attached'); } });
+  await route({ action: 'point.click', args: {} }, t.c);
+  assert.deepEqual(actions(t.c), ['point.state', 'point.click']);
+
+  resetTrusted();
+  t = trustedChrome(pointPage(), { sendCommand: async () => { throw new Error('boom'); } });
+  assert.deepEqual(await route({ action: 'point.click', args: {} }, t.c), { ok: false, error: 'unsupported', info: 'click_ignored' });
+  assert.deepEqual(actions(t.c), ['point.state', 'point.locate']);
+  resetTrusted();
+});
+
+test('route point.click: attaches before locating; a covered item gets one synthetic click instead', async () => {
+  _resetForTests(); resetTrusted();
+  const order = [];
+  const page = pointPage();
+  const t = trustedChrome(async (id, msg) => {
+    order.push(msg.action);
+    return msg.action === 'point.locate' ? { ok: false, error: 'unsupported', info: 'covered' } : page(id, msg);
+  }, { attach: async () => { order.push('attach'); } });
+  assert.equal((await route({ action: 'point.click', args: {} }, t.c)).info.label, 'synthetic');
+  assert.deepEqual(order, ['point.state', 'attach', 'point.locate', 'point.click']);
+  assert.deepEqual(t.cdp, []);
+  resetTrusted();
+});
+
+test('route point.click: a missing content script is injected, then clicked once', async () => {
+  _resetForTests();
+  let n = 0;
+  const c = fakeChrome({ tabs: act(), handler: async () => { if (n++ === 0) throw new Error('Receiving end does not exist.'); return okReply; } });
+  assert.deepEqual(await route({ action: 'point.click', args: {} }, c), okReply);
+  assert.ok(c.calls.some((x) => x.inject?.files?.includes('content/point.js')));
+  assert.equal(n, 2);
 });

@@ -14,7 +14,7 @@ test('exports and constants', () => {
   assert.equal(MAX_MSG_BYTES, 4096);
   assert.deepEqual([...RATE_STEPS], [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]);
   assert.equal(ERRORS.length, 10);
-  assert.equal(Object.keys(ACTIONS).length, 28);
+  assert.equal(Object.keys(ACTIONS).length, 32);
 });
 
 test('encode/decode round trips for every type', () => {
@@ -196,4 +196,18 @@ test('worst-case voice-result fits MAX_MSG_BYTES', () => {
   const ran = Array(5).fill({ action: 'media.rateSet', ok: false, error: 'not_skippable_yet' });
   assert.doesNotThrow(() => encode('voice-result', { ok: false, reply: '\u0001'.repeat(200), ran, error: 'invalid_output' }, 'i'.repeat(64)));
   assert.doesNotThrow(() => encode('voice-delta', { text: '\u0001'.repeat(400), attempt: 2 }, 'i'.repeat(64)));
+});
+
+test('point D-pad actions: args validated, extras stripped', () => {
+  for (const a of ['point.show', 'point.click', 'point.clear']) assert.deepEqual(cmd(a, { id: 'c1' }).msg.payload, { action: a, args: {} });
+  for (const dir of ['up', 'down', 'left', 'right']) assert.deepEqual(cmd('point.move', { dir, x: 1 }).msg.payload.args, { dir });
+  for (const args of [{}, { dir: 'UP' }, { dir: 1 }, { dir: null }, { dir: ['up'] }, { dir: 'toString' }]) {
+    assert.deepEqual(cmd('point.move', args), { ok: false, error: 'bad_args' }, JSON.stringify(args));
+  }
+});
+
+test('agent-only point actions are rejected from the phone', () => {
+  for (const a of ['point.scan', 'point.select', 'point.type', 'point.locate', 'point.state']) {
+    assert.deepEqual(cmd(a, { id: 'c1', text: 'x' }), { ok: false, error: 'unknown_action' }, a);
+  }
 });

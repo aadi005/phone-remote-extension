@@ -160,7 +160,7 @@
   function showRing() {
     if (!host) {
       host = g.document.createElement('div');
-      for (const [k, v] of [['all', 'initial'], ['display', 'block'], ['position', 'fixed']]) host.style.setProperty(k, v, 'important');
+      for (const [k, v] of [['all', 'initial'], ['display', 'block'], ['position', 'fixed'], ['z-index', '2147483647']]) host.style.setProperty(k, v, 'important');
       box = g.document.createElement('div');
       box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:3px solid #ff3d00;border-radius:6px;box-shadow:0 0 0 2px #fff';
       host.attachShadow({ mode: 'closed' }).appendChild(box);
@@ -204,6 +204,30 @@
     return ok(scrolled ? { ...brief(next.el), scrolled } : brief(next.el));
   }
   const centre = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; };
+  // A viewport point where a real click lands on el: the middle of the visible part of one of its boxes (a wrapped link's
+  // bounding-box centre can be between its lines), or null when something else is on top there.
+  function hitPoint(el) {
+    for (const r of el.getClientRects()) {
+      const left = Math.max(r.left, 0), right = Math.min(r.right, g.innerWidth);
+      const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, g.innerHeight);
+      if (right - left < 1 || bottom - top < 1) continue;
+      const x = Math.round((left + right) / 2), y = Math.round((top + bottom) / 2);
+      let hit = g.document.elementFromPoint(x, y);
+      for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint(x, y)) && deeper !== hit;) hit = deeper;
+      for (let n = hit; n; n = n.assignedSlot || parentOf(n)) if (n === el) return { x, y };
+    }
+    return null;
+  }
+  // For a trusted click. Off the screen or under a sticky header: centre it and look again; still not hit -> 'covered'.
+  function locate(el) {
+    const { x, y } = centre(el);
+    let at = x >= 0 && x < g.innerWidth && y >= 0 && y < g.innerHeight ? hitPoint(el) : null;
+    if (!at) {
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      at = hitPoint(el);
+    }
+    return at ? ok(at) : fail('covered');
+  }
   function click(el) {
     reveal(el);
     el.focus?.({ preventScroll: true });
@@ -271,7 +295,7 @@
       if (!isId(args.id)) return fail('bad_id');
       const el = byId(args.id);
       if (!el) return fail('stale_id');
-      if (action === 'point.locate') { reveal(el); return ok(centre(el)); }
+      if (action === 'point.locate') return locate(el);
       const scrolled = select(el);
       return ok({ ...brief(el), scrolled });
     }

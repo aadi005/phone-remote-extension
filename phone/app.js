@@ -2,7 +2,7 @@
 //   sendCmd(action, args) -> Promise<{ok, error?, info?}>   (3 s timeout; never rejects; toasts errors)
 //   sendVoice(text, onDelta) -> Promise<{ok, reply?, ran?, error?}>   (45 s timeout; never rejects; no toasts, the Voice tab shows errors)
 //   onState(fn) -> unsubscribe                              (fn also gets the latest state immediately)
-//   registerTab({id, label, icon, mount(el)})               (mount runs once, the first time the tab is shown)
+//   registerTab({id, label, icon, mount(el), enter?, leave?}) (mount runs once; enter/leave: user switches tab)
 //   onConnection(fn), isConnected()
 //   haptic(ms), toast(text, kind)
 import { resolveConfig } from './config.js';
@@ -58,6 +58,8 @@ export function errorText(ack) {
   if (ack?.error === 'unsupported' && ack.info === 'not_skipped') return "The ad did not skip. Try again.";
   if (ack?.error === 'unsupported' && ack.info === 'click_ignored') return 'The site ignored the tap. Use the laptop to click it.';
   if (ack?.error === 'unsupported' && ack.info === 'ad_showing') return "Can't seek during an ad.";
+  if (ack?.error === 'unsupported' && (ack.info === 'no_selection' || ack.info === 'stale_id')) return 'Press an arrow to select something first.';
+  if (ack?.error === 'unsupported' && ack.info === 'no_items') return 'Nothing clickable found on this page.';
   return ERROR_TEXT[ack?.error] ?? `Failed: ${ack?.error ?? 'unknown error'}`;
 }
 
@@ -130,7 +132,14 @@ function renderTabs() {
     const icon = document.createElement('span'); icon.className = 'tab-icon'; icon.textContent = t.icon ?? '';
     const label = document.createElement('span'); label.textContent = t.label;
     b.append(icon, label);
-    b.addEventListener('click', () => { haptic(8); showTab(t.id); });
+    b.addEventListener('click', () => {
+      haptic(8);
+      const from = activeTab;
+      showTab(t.id);
+      if (from === t.id) return; // enter/leave: only on the user's own switch, never on a reconnect re-render
+      tabs.find((x) => x.id === from)?.leave?.();
+      t.enter?.();
+    });
     bar.append(b);
     const p = document.createElement('section');
     p.id = `panel-${t.id}`; p.className = 'panel'; p.hidden = true;
