@@ -155,7 +155,7 @@
   function showRing() {
     if (!host) {
       host = g.document.createElement('div');
-      for (const [k, v] of [['all', 'initial'], ['display', 'block'], ['position', 'fixed']]) host.style.setProperty(k, v, 'important');
+      for (const [k, v] of [['all', 'initial'], ['display', 'block'], ['position', 'fixed'], ['z-index', '2147483647']]) host.style.setProperty(k, v, 'important');
       box = g.document.createElement('div');
       box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:3px solid #ff3d00;border-radius:6px;box-shadow:0 0 0 2px #fff';
       host.attachShadow({ mode: 'closed' }).appendChild(box);

@@ -204,3 +204,8 @@ test('type: fills the field; submit falls back to a safe button only when the UR
   await e.run('point.type', { text: 'tie', submit: true });
   assert.ok(!go.events.includes('click'));
 });
+
+test('ring host has its own top z-index, else page headers paint over the ring', () => {
+  const src = readFileSync(new URL('../../extension/content/point.js', import.meta.url), 'utf8');
+  assert.match(src, /\['position', 'fixed'\], \['z-index', '2147483647'\]\]\) host\.style\.setProperty/);
+});

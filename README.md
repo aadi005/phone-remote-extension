@@ -44,6 +44,11 @@ The manifest `key` pins the extension id, so every unpacked install gets the sam
 it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_IDS` in
 `signaling/wrangler.toml`). The `key` is a public key, not a secret.
 
+## Point (D-pad)
+
+The phone's **Point** tab moves a highlight ring over the page's clickable items with arrow buttons; **OK** clicks
+the highlighted one. It needs access to the site, like the other controls.
+
 ## Voice commands (AI)
 
 Open the **Voice** tab on the phone and speak or type a command such as "go back 30 seconds and turn it down a
