@@ -28,6 +28,9 @@ globalThis.chrome?.tabs?.onRemoved?.addListener(forgetAgentTab);
 export function stopAgent(id) { if (current && current.id === id) current.stop.abort(); }
 export function stopAllAgents() { current?.stop.abort(); }
 
+// A link's tab may land elsewhere on the same site (trailing slash, redirect), never on another one.
+const site = (u) => { try { return new URL(u).host.replace(/^www\./, ''); } catch { return ''; } };
+
 // Posts {kind:'agent-step', id, step} per step, then one {kind:'agent-result', id, ok, reply, steps, error?}.
 // confirm({label, action}, {id, n, signal}) -> Promise<boolean> is the human's answer to confirm step n.
 // deps (tests): {chromeApi, route, runTool, chat: {gemini, openrouter}, confirm, timers, settle}
@@ -79,7 +82,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const tab = await pickTarget('point.state', chromeApi);
     if (!tab || tab.id == null || tab.incognito || isRestricted(tab.url)) return done({ error: 'restricted_page' });
     if (!(await hasAccess(tab, chromeApi))) return done({ error: 'needs_permission' });
-    const tabId = tab.id;
+    let tabId = tab.id; // moves only to a tab the agent's own press opened
 
     let signal = stop.signal; // the run's signal once a tool runs: covers Stop, timeout and the end of the run
     // A closed tab ends the run ('stopped'): no more LLM calls for a page that is gone.
@@ -91,6 +94,26 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       return route({ ...cmd, tabId }, chromeApi);
     };
     const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
+    // Watch one press. -> (from, href, land): undefined (stay), {tab} (the run is now bound to it) or {closed} (it went
+    // away first). Followed only when it is the one tab the press opened, in front, in the same window, on a host we
+    // have access to and, for a link, on the link's host. land(get) waits for it to load; null when it is gone.
+    ctx.watchNewTab = () => {
+      const opened = [];
+      const onCreated = (t) => { if (t.openerTabId === tabId) opened.push(t.id); };
+      chromeApi.tabs.onCreated?.addListener(onCreated);
+      return async (from, href, land) => {
+        chromeApi.tabs.onCreated?.removeListener(onCreated);
+        if (!from || opened.length !== 1) return; // two or more: which one the press meant is a guess
+        const [newId] = opened;
+        const t = await land(() => chromeApi.tabs.get(newId).catch(() => null));
+        if (!t) return { closed: true };
+        const url = t.url || t.pendingUrl; // the page whose title and path would be reported
+        if (!t.active || t.windowId !== from.windowId || t.incognito || isRestricted(url) || !(await hasAccess({ url }, chromeApi))
+          || (href && site(href) !== site(url))) return;
+        ctx.tabId = tabId = newId;
+        return { tab: t };
+      };
+    };
 
     const execute = (name, args, run) => {
       signal = run.signal;

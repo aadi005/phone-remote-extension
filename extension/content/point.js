@@ -121,6 +121,8 @@
     return { list, sponsored, modals, frames, hasMain };
   }
   // What the SW sees of one item (ranking and risk checks live there).
+  const isSearch = (el) => el.matches(FIELD) && (el.type === 'search' || /^(searchbox|combobox)$/.test(attr(el, 'role'))
+    || /^(q|search_query)$/.test(attr(el, 'name')) || /search/i.test(attr(el, 'placeholder')));
   function describe(el, rect = el.getBoundingClientRect(), sponsored = new Set()) {
     const form = el.form || el.closest?.('form');
     return {
@@ -128,8 +130,7 @@
       rect: { x: Math.round(rect.left + g.scrollX), y: Math.round(rect.top + g.scrollY), w: Math.round(rect.width), h: Math.round(rect.height) },
       inView: onScreen(rect),
       href: el.href ? String(el.href).slice(0, 300) : '',
-      search: el.matches(FIELD) && (el.type === 'search' || /^(searchbox|combobox)$/.test(attr(el, 'role'))
-        || /^(q|search_query)$/.test(attr(el, 'name')) || /search/i.test(attr(el, 'placeholder'))),
+      search: isSearch(el),
       risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),
       // Enter in this field presses the form's button: form.elements also holds buttons tied by form="id".
@@ -208,6 +209,34 @@
     restore();
     return false;
   }
+  // The field's suggestion list, by what the field itself says: expanded, or the nodes it names.
+  const expanded = (field) => attr(field, 'aria-expanded') === 'true';
+  const named = (field) => `${attr(field, 'aria-controls')} ${attr(field, 'aria-owns')} ${attr(field, 'aria-activedescendant')}`
+    .split(/\s+/).map((i) => i && field.getRootNode().getElementById?.(i)).filter(Boolean);
+  const isList = (n) => attr(n, 'role') === 'listbox';
+  const listOpen = (field) => expanded(field) || named(field).some((o) => {
+    const list = up(o, isList, above) || o.querySelector?.('[role="listbox"]');
+    return !!list && visible(list, list.getBoundingClientRect());
+  });
+  // Blur, after an Escape when a list is open: how a user puts it away. In a dialog Escape would close the dialog, so
+  // blur only. Only while that field still has the focus.
+  function closeSuggestions(field) {
+    if (PR.keyboard?.deepActive() !== field) return;
+    if (listOpen(field) && !up(field, (n) => n.matches('dialog,[role="dialog"],[aria-modal="true"]'), above)) {
+      PR.keyboard.handle('key.special', { key: 'Escape', count: 1, _pick: true });
+    }
+    field.blur?.();
+  }
+  // The one cover we may close ourselves: the focused field's own suggestion list over el.
+  function uncover(el) {
+    const field = PR.keyboard?.deepActive();
+    if (!field || field === el || !field.matches(FIELD)) return false;
+    const popup = (n) => isList(n) && (expanded(field) || named(field).some((o) => within(o, n) || within(n, o)));
+    if (!shownBoxes(el).some((b) => up(hitAt((b.left + b.right) / 2, (b.top + b.bottom) / 2), popup, above))) return false;
+    closeSuggestions(field);
+    return true;
+  }
+  const exposeOrUncover = (el) => expose(el) || (uncover(el) && expose(el)); // one try
   // Best first, the first item the user can see; at most a few blocked ones are scrolled to and tested again.
   function firstClear(cands, tries = 5) {
     return cands.find(({ el }) => clear(el) || (tries-- > 0 && expose(el)));
@@ -260,7 +289,7 @@
   const reveal = (el) => !onScreen(el.getBoundingClientRect()) && (el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true); // -> scrolled
   function select(el) { // -> scrolled, or null when the user cannot be shown it (selection unchanged)
     const scrolled = !onScreen(el.getBoundingClientRect());
-    if (!expose(el)) return null;
+    if (!exposeOrUncover(el)) return null;
     selected = idOf(el);
     showRing();
     return scrolled;
@@ -371,6 +400,7 @@
     g.removeEventListener('pagehide', onLeave);
     if (failed) return sent;
     if (!formSent && !left && g.location.href === url) { const b = submitButton(el); if (b) click(b); }
+    if (!left && isSearch(el)) closeSuggestions(el); // an open suggestion list would cover the results
     return ok({ ...brief(el), submitted: true });
   }
   function handle(action, args) {
@@ -406,7 +436,7 @@
       const el = byId(selected);
       if (!el) return fail(selected ? 'stale_id' : 'no_selection');
       if (action === 'point.type') return type(el, args);
-      if (!expose(el)) return fail('covered');
+      if (!exposeOrUncover(el)) return fail('covered');
       const info = brief(el); // before the click: the element may change or go
       click(el);
       return ok(info);
