@@ -145,3 +145,11 @@ test('execute gets the model turn number', async () => {
 test('the system prompt plans multi-part goals', () => {
   for (const s of [/parts in order/, /result lists the new page's items/, /never list the same page twice/, /"my profile" on GitHub/, /does not exist/, /summary .* of what was done/]) assert.match(SYSTEM_PROMPT, s);
 });
+
+test('the final page is appended to the reply; a failing lookup leaves the reply as it is', async () => {
+  for (const [where, want] of [[async () => ' (Now on: A — a.test/b)', 'Done. (Now on: A — a.test/b)'], [async () => { throw new Error('gone'); }, 'Done.']]) {
+    const steps = [];
+    const r = await runAgent({ providers: [fake([say('Done.')])], system: '', goal: () => 'g', tools: [], overloaded, where, onStep: (x) => steps.push(x) });
+    assert.deepEqual([r.ok, r.reply, steps.at(-1).text], [true, want, want]);
+  }
+});

@@ -136,7 +136,11 @@ in_view}`.
 Settle (after a click and after submit): wait 400 ms, then poll `tabs.get` every 250 ms until
 `status==='complete'` and the URL is stable for 500 ms, at most 4 s; `route()` reinjects on `no_receiver`. After a press
 on a link to another page the URL must also have changed (in-page routers change it late), within the same 4 s.
-If it does not, the result has a `hint` to reload and click again (GitHub drops some clicks after in-app navigation).
+If it does not (GitHub drops some clicks after in-app navigation) and the item is a plain same-origin http(s) `<a href>`
+(no `target`, no `download`), the worker waits only 1.5 s and then opens that href itself with `tabs.update`, which also
+makes a history entry `back` will not skip. The href is the content script's, read at click time, never the model's; the
+risky-click confirm has already run. Other links that stay put get a `hint` to reload and click again.
+The final reply ends with the real page of the run's tab: ` (Now on: <title> — <host/path>)`.
 
 Page snapshot: a result with a page change (`navigated:true`, `new_tab`, and every `navigate`) also has
 `items`: up to 25 in-view, uncovered, labelled items in page order, `{id, role, label, region}`. Their ids work from

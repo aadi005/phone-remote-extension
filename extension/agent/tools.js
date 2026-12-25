@@ -145,9 +145,16 @@ async function confirmed(ctx, item, action) {
 // A link to another web page (not just another #part of this one).
 const leads = (href, url) => /^https?:/.test(href ?? '') && href.split('#')[0] !== url.split('#')[0];
 
+// The URL to open ourselves if a pressed link is ignored: a plain same-origin http(s) link, not cut off by the scan.
+function directUrl({ plain, href }, url) {
+  if (!plain || !(href?.length < 300) || !leads(href, url)) return null;
+  try { return new URL(href).origin === new URL(url).origin ? href : null; } catch { return null; }
+}
+
 // Wait for a click or submit to land: 400 ms, then until the tab is complete and its URL has held for 500 ms (4 s cap).
 // `from`: a link was pressed on this URL, so it must change first (in-page routers change it late).
-async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId), from) {
+// `patience`: stop waiting this early when nothing at all has started to load.
+async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId), from, patience = 4000) {
   const { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = ctx.settle ?? {};
   const start = now(); await sleep(400);
   let url, since;
@@ -156,6 +163,7 @@ async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId), from) {
     if (!tab) return null; // closed
     if (tab.url !== url) { url = tab.url; since = now(); }
     if ((tab.status === 'complete' && tab.url !== from && now() - since >= 500) || now() - start >= 4000) return tab;
+    if (tab.url === from && tab.status === 'complete' && !tab.pendingUrl && now() - start >= patience) return tab;
     await sleep(250);
   }
 }
@@ -167,7 +175,7 @@ function outcome(ctx, before, tab) {
 }
 
 // Click or type. It can unload the page before the reply arrives (`lost`): success only if the URL then changed.
-async function press(ctx, action, args, unloads, href) {
+async function press(ctx, action, args, unloads, href, direct) {
   const before = await ctx.tabs.get(ctx.tabId);
   const follow = unloads ? ctx.watchNewTab?.() : undefined;
   let r, lost, tab, moved;
@@ -176,8 +184,12 @@ async function press(ctx, action, args, unloads, href) {
     r = await ctx.route({ action, args });
     lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
     if (!lost) unwrap(ctx, r, args);
-    tab = unloads ? await settle(ctx, undefined, linked ? before.url : undefined) : await ctx.tabs.get(ctx.tabId);
+    tab = unloads ? await settle(ctx, undefined, linked ? before.url : undefined, direct ? 1500 : undefined) : await ctx.tabs.get(ctx.tabId);
   } finally { moved = await follow?.(tab ? before : null, href, (get) => settle(ctx, get)); } // only a press that went through may move the run
+  // The page ignored the click (seen after in-app navigation): open the link for real, which also makes a history entry.
+  if (direct && !moved && tab?.url === before.url && tab.status === 'complete' && !tab.pendingUrl && await ctx.go?.(direct)) {
+    tab = await settle(ctx, undefined, before.url);
+  }
   if (moved?.tab) { // ids from the old tab are no good here
     ctx.scanUrl = null;
     return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(moved.tab), ...(await snapshot(ctx)) } };
@@ -220,7 +232,8 @@ const RUN = {
   async click_selected({ id }, ctx) {
     const item = await target(ctx, id);
     if (isRisky(item)) await confirmed(ctx, item, 'click');
-    return { clicked: short(item), ...(await press(ctx, 'point.click', { id: item.id }, true, item.href)).after };
+    const direct = directUrl(item, (await ctx.tabs.get(ctx.tabId)).url);
+    return { clicked: short(item), ...(await press(ctx, 'point.click', { id: item.id }, true, item.href, direct)).after };
   },
   async type_text({ text, submit = false, id }, ctx) {
     const word = unsaidWord(text, ctx.request);

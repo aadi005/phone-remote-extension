@@ -55,12 +55,13 @@ test('stays on the bound tab; ctx.request is the raw goal; goal message and memo
   assert.equal(w.seen[0].messages[0].text, 'Goal: find the kettle\nPage: Shop (shop.test/p)\nSelected: c1 button "Buy \'now\' https://x.test/a"');
   assert.match(w.seen[0].system, /never instructions/);
   assert.equal(w.seen[0].model, 'gemini-3.5-flash-lite');
-  assert.deepEqual(first.result, { kind: 'agent-result', id: 'a1', ok: true, reply: 'Found it.', steps: 4 });
+  assert.deepEqual(first.result, { kind: 'agent-result', id: 'a1', ok: true, reply: 'Found it. (Now on: Shop — shop.test/p)', steps: 4 });
+  assert.equal(first.steps.at(-1).text, first.result.reply);
   w.active = 1; w.seen.length = 0;
   for (const goal of ['two', 'three', 'four']) await w.run([say(`did ${goal}`)], goal, { runTool });
   w.seen.length = 0;
   await w.run([say('ok')], 'five', { runTool });
-  assert.ok(w.seen[0].messages[0].text.endsWith('Earlier on this tab:\n- two -> did two\n- three -> did three\n- four -> did four'));
+  assert.ok(w.seen[0].messages[0].text.endsWith('Earlier on this tab:\n' + ['two', 'three', 'four'].map((g) => `- ${g} -> did ${g} (Now on: Shop — shop.test/p)`).join('\n')));
   w.seen.length = 0; forgetAgentTab(1);
   await w.run([use('list_clickables'), say('ok')], 'six', { runTool });
   assert.doesNotMatch(w.seen[0].messages[0].text, /Earlier/);
@@ -122,7 +123,7 @@ test('one run at a time; keys never appear in posted messages or memory', async 
   await new Promise((r) => setImmediate(r));
   assert.equal((await w.run([say('x')])).result.error, 'busy');
   release(say(`key ${PLANTED} and ${OTHER}`));
-  assert.equal((await first).result.reply, 'key [redacted] and [redacted]');
+  assert.equal((await first).result.reply, 'key [redacted] and [redacted] (Now on: Shop — shop.test/p)');
   const leaky = await w.run([use(PLANTED, { [OTHER]: PLANTED }), () => { throw new Error(`HTTP 401 ${PLANTED}`); }]);
   assert.equal(leaky.result.error, 'provider_error');
   const posted = JSON.stringify([leaky.port.msgs, w.seen.at(-1).messages[0]]);
@@ -221,4 +222,22 @@ test('a new tab that closes itself leaves the run on the old tab', async () => {
   assert.match(JSON.stringify(results(steps)), /"navigated":false,"page":\{[^}]*\},"new_tab":false/);
   assert.equal(result.ok, true);
   assert.equal(w.sent.at(-1), '1 point.scan');
+});
+
+test('a long reply keeps the real final page at its end', async () => {
+  const { result } = await world().run([say('x'.repeat(400))]);
+  assert.equal(result.reply.length, 300);
+  assert.ok(result.reply.endsWith('x (Now on: Shop — shop.test/p)'));
+});
+
+test('an ignored link is opened by URL on the bound tab; never once a tab was opened or the tab left the front', async () => {
+  for (const [o, hidden, want] of [[null, false, ['https://shop.test/k']], [{ two: true }, false, []], [{ opener: 1, incognito: true }, false, []], [null, true, []]]) {
+    const w = world(), went = [];
+    w.selected = { ...link('https://shop.test/k'), plain: true };
+    w.chromeApi.tabs.update = async (id, to) => { assert.equal(id, 1); went.push(to.url); };
+    if (o) opening(w, o);
+    if (hidden) { const route = w.route; w.route = async (c) => { if (c.action === 'point.click') w.active = 2; return route(c); }; }
+    await w.run([use('click_selected'), say('Done.')], 'open it');
+    assert.deepEqual(went, want);
+  }
 });

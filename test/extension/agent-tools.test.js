@@ -203,3 +203,32 @@ test('a pressed link waits for a late URL change; other presses do not', async (
     assert.equal((await late(href).run('click_selected', { id: 'c1' })).hint, undefined);
   }
 });
+
+test('a link the page ignores is opened by its own URL, after the risk confirm, and only a plain same-origin one', async () => {
+  const dead = (o, yes) => {
+    const p = page([item('c1', 'Pulls', { href: 'https://shop.test/pulls', plain: true, ...o })], { yes: () => yes });
+    p.went = [];
+    p.ctx.go = async (url) => { p.went.push(url); p.url = url; return true; };
+    return p;
+  };
+  const p = dead();
+  const r = await p.run('click_selected', { id: 'c1' });
+  assert.deepEqual([p.went, r.navigated, r.hint, r.page.path], [['https://shop.test/pulls'], true, undefined, 'shop.test/pulls']);
+  assert.ok(p.t < 4000);
+  for (const o of [{ href: 'javascript:void(0)' }, { href: 'https://other.test/x' }, { href: 'http://shop.test/pulls' }, { href: 'https://shop.test/s?k=secretquery#top' },
+    { plain: false }, { href: `https://shop.test/${'a'.repeat(300)}`.slice(0, 300) }]) {
+    const q = dead(o);
+    assert.equal((await q.run('click_selected', { id: 'c1' })).navigated, false, o.href);
+    assert.deepEqual(q.went, [], o.href);
+  }
+  const no = dead({ label: 'Delete' }, false);
+  assert.equal((await no.run('click_selected', { id: 'c1' })).ok, false);
+  assert.deepEqual([no.went, no.sent.includes('point.click')], [[], false]);
+  const yes = dead({ label: 'Delete' }, true);
+  await yes.run('click_selected', { id: 'c1' });
+  assert.deepEqual([yes.asked.length, yes.went.length], [1, 1]);
+  const clicked = dead();
+  clicked.ctx.route = async ({ action, args }) => { if (action === 'point.click') clicked.url = 'https://shop.test/elsewhere'; return action === 'point.scan' ? { ok: true, info: { items: [] } } : { ok: true, info: action === 'point.state' || action === 'point.select' ? { selected: { id: 'c1', role: 'link', label: 'Pulls', href: 'https://shop.test/pulls', plain: true } } : {} }; };
+  await clicked.run('click_selected', { id: 'c1' });
+  assert.deepEqual(clicked.went, []);
+});

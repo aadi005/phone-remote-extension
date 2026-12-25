@@ -130,6 +130,8 @@
       rect: { x: Math.round(rect.left + g.scrollX), y: Math.round(rect.top + g.scrollY), w: Math.round(rect.width), h: Math.round(rect.height) },
       inView: onScreen(rect),
       href: el.href ? String(el.href).slice(0, 300) : '',
+      // A link a click would follow in this tab: the only kind that may be opened by its URL when the click is ignored.
+      plain: el.matches('a[href]:not([download])') && /^(_self)?$/i.test(el.target || g.document.querySelector('base[target]')?.target || ''),
       search: isSearch(el),
       risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),

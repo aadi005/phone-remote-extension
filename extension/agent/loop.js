@@ -6,8 +6,8 @@ const RUN_LIMIT = `All ${LIMITS.toolCalls} tool calls of this run are used; this
 const MALFORMED = 'Your last tool call was malformed. Call a listed tool with a JSON object, or reply.';
 
 // providers: [{label, chat({messages, tools, system, signal})}], the chosen one first, then an optional fallback.
-// goal() -> the first user message. execute(name, args, {emit, signal, turn}) -> tool result. signal: the Stop button.
-export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, signal, timers = globalThis }) {
+// where() -> a note on the final page, appended to the reply. goal() -> the first user message. execute(name, args, {emit, signal, turn}) -> tool result. signal: the Stop button.
+export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, where, signal, timers = globalThis }) {
   const run = new AbortController();
   const abort = (why) => run.abort(why);
   const onStop = () => abort('stopped');
@@ -59,7 +59,10 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
       const { text = '', calls = [], raw } = res;
       if (!calls.length) {
         const reply = text.trim(), via = at ? `(via ${providers[at].label}) ` : '';
-        return reply ? finish(true, via + reply) : fail('invalid_output');
+        if (!reply) return fail('invalid_output');
+        let end = '';
+        try { if (where) end = await live(where); } catch (e) { if (run.signal.aborted) throw e; }
+        return finish(true, (via + reply).slice(0, 300 - end.length) + end);
       }
       emit({ kind: 'model', text });
       // A nameless call cannot be echoed back to a provider: drop the turn and say so instead.
