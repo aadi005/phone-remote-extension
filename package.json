@@ -18,7 +18,9 @@
     "deploy:web": "bash scripts/deploy-web.sh",
     "icons": "bash scripts/make-icons.sh",
     "build:unpacked": "bash scripts/build-unpacked.sh",
-    "bench:voice": "node scripts/voice-bench.js"
+    "bench:voice": "node scripts/voice-bench.js",
+    "bench:agent": "node scripts/agent-bench.js",
+    "bench:agent:report": "node scripts/agent-bench-report.js"
   },
   "devDependencies": {
     "wrangler": "4.171.0"
