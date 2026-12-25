@@ -46,13 +46,14 @@ const ERROR_TEXT = {
   rate_limited: 'Too fast. Slow down a little.',
   not_skippable_yet: 'The ad cannot be skipped yet.',
   needs_trusted: 'YouTube ignored the tap. On the laptop: extension popup \u2192 Advanced \u2192 turn on trusted input, then try again.',
+  unknown_action: 'This command needs a newer extension — reload it in chrome://extensions',
   timeout: 'The laptop did not answer.',
   not_connected: 'Not connected.',
   disconnected: 'Connection lost.',
 };
 
 // Friendly text for a failed ack; not_skippable_yet carries the countdown seconds in info.
-export function errorText(ack) {
+export function errorText(ack, action) {
   if (ack?.error === 'not_skippable_yet') return /^\d+$/.test(ack.info ?? '') ? `Ad can be skipped in ${ack.info}s` : ERROR_TEXT.not_skippable_yet;
   if (ack?.error === 'unsupported' && ack.info === 'no_ad') return 'No ad is playing.';
   if (ack?.error === 'unsupported' && ack.info === 'not_skipped') return "The ad did not skip. Try again.";
@@ -60,6 +61,7 @@ export function errorText(ack) {
   if (ack?.error === 'unsupported' && ack.info === 'ad_showing') return "Can't seek during an ad.";
   if (ack?.error === 'unsupported' && (ack.info === 'no_selection' || ack.info === 'stale_id')) return 'Press an arrow to select something first.';
   if (ack?.error === 'unsupported' && ack.info === 'no_items') return 'Nothing clickable found on this page.';
+  if (ack?.error === 'unsupported' && ack.info === 'no_history') return `Nothing to go ${action === 'nav.forward' ? 'forward' : 'back'} to.`;
   return ERROR_TEXT[ack?.error] ?? `Failed: ${ack?.error ?? 'unknown error'}`;
 }
 
@@ -93,7 +95,7 @@ export async function sendCmd(action, args = {}) {
   if (!session) return { ok: false, error: 'not_connected' };
   const ack = await session.sendCmd(action, args);
   // scroll.by streams many small commands; a rate-limit reply is expected under load and must not spam toasts.
-  if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack), 'error'); }
+  if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
   else if (ack.info === 'trusted_click') haptic([12, 40, 12]);
   return ack;
 }

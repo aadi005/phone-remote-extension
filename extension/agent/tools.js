@@ -1,4 +1,4 @@
-// The six page tools of the Point agent (docs/AGENT.md §4). ctx = {route, tabs, tabId, request, confirm, settle?: {sleep, now}}; one ctx per run (the tools keep scan state on it).
+// The seven page tools of the Point agent (docs/AGENT.md §4). ctx = {route, tabs, tabId, request, confirm, settle?: {sleep, now}}; one ctx per run (the tools keep scan state on it).
 // ctx.route must act on tab ctx.tabId. ctx.confirm({label, action}) resolves true only on a human yes (false on timeout).
 // ctx.request must be the user's raw request text only, never the goal message with page text.
 import { rankMatches, orderResults, isRisky, unsaidWord, normalize, pagePath } from './match.js';
@@ -22,6 +22,8 @@ export const TOOLS = [
   tool('click_selected', 'Click the highlighted item, or the item with this id.', { id: ID }),
   tool('type_text', "Type the user's own words into a text field (highlighted, or by id). submit presses Enter.",
     { text: str(200, "The user's words to type"), submit: { type: 'boolean', description: 'Press Enter after typing' }, id: ID }, ['text']),
+  tool('navigate', 'Browser back, forward or reload on this page. Ids from before are gone afterwards.',
+    { to: oneOf('Where to go', 'back', 'forward', 'reload') }, ['to']),
 ];
 
 const cut = (s, n) => String(s).slice(0, n);
@@ -186,6 +188,13 @@ const RUN = {
     if (submit && (!item.search || isRisky(item) || item.form_risky)) await confirmed(ctx, item, 'submit'); // Enter can post
     const { r, lost, after } = await press(ctx, 'point.type', { text, submit, id: item.id }, submit);
     return { typed_into: short(item), submitted: lost || !!r.info?.submitted, ...after };
+  },
+  async navigate({ to }, ctx) {
+    const r = await ctx.route({ action: `nav.${to}`, args: {} });
+    if (r?.info === 'no_history') stop(`There is no page to go ${to} to.`);
+    unwrap(ctx, r);
+    ctx.scanUrl = null; // a new document, even when the URL is the same (reload)
+    return { page: pageOf(await settle(ctx)) };
   },
 };
 

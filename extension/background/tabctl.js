@@ -1,15 +1,31 @@
-// tab.* and zoom.* commands (T18). Handled entirely in the service worker with chrome.tabs; no content script involved
+// tab.*, nav.* and zoom.* commands (T18). Handled entirely in the service worker with chrome.tabs; no content script involved
 // in the service worker with chrome.tabs. The `tabs` permission (owner decision 2026-12-11) makes every tab's title
 // readable; without it only the active tab and origins we hold host access to had titles, the rest were "Untitled". favIconUrl is deliberately not forwarded (data: URLs can be huge
 // and the 4 KB message cap applies).
 // Results travel in the ack's `info` object: tab.list -> {tabs:[{id,title,active,audible}], zoom}, zoom.* -> {zoom}.
 import { encode } from '../shared/protocol.js';
+import { isRestrictedUrl } from './targets.js';
 
 export const ZOOM_PRESETS = Object.freeze([0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);
 const TITLE_STEPS = [100, 60, 40]; // longest first; shortened before any tab is dropped
 const INFO_BUDGET = 3500; // bytes of the ack envelope we allow for the tab list (cap is 4096)
 
-export const isTabAction = (a) => a.startsWith('tab.') || a.startsWith('zoom.');
+export const isTabAction = (a) => a.startsWith('tab.') || a.startsWith('zoom.') || a.startsWith('nav.');
+const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload' };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function navigate(api, action, tab) {
+  if (isRestrictedUrl(tab.url)) return { ok: false, error: 'restricted_page' };
+  try {
+    await api.tabs[NAV[action]](tab.id);
+  } catch (e) { // goBack/goForward reject with "Cannot find a next page in history."
+    return { ok: false, error: 'unsupported', ...(/history/i.test(e?.message) && { info: 'no_history' }) };
+  }
+  // Answer once the new document is in (2 s cap, under the phone's 3 s), so its following point.show lands there.
+  await sleep(300);
+  for (let i = 0; i < 17 && (await api.tabs.get(tab.id).catch(() => null))?.status === 'loading'; i++) await sleep(100);
+  return { ok: true };
+}
 
 // Next preset above/below cur (stays at the ends; works from off-preset factors).
 export function stepZoom(cur, dir) {
@@ -51,7 +67,8 @@ async function listInfo(api, activeTab) {
   return summarizeTabs(tabs, zoom);
 }
 
-export async function routeTabAction({ action, args }, api = globalThis.chrome) {
+// tabId (nav.* only): the Point agent's tab, instead of the active one.
+export async function routeTabAction({ action, args, tabId }, api = globalThis.chrome) {
   try {
     if (action === 'tab.list') return { ok: true, info: await listInfo(api) };
     if (action === 'tab.activate') {
@@ -59,8 +76,10 @@ export async function routeTabAction({ action, args }, api = globalThis.chrome) 
       if (!t) return { ok: false, error: 'unsupported', info: 'no_such_tab' };
       return { ok: true };
     }
+    if (action.startsWith('nav.') && tabId !== undefined) return await navigate(api, action, await api.tabs.get(tabId));
     const [active] = await api.tabs.query({ active: true, lastFocusedWindow: true });
     if (!active || active.id == null) return { ok: false, error: 'no_media' };
+    if (action.startsWith('nav.')) return await navigate(api, action, active);
     if (action === 'tab.next' || action === 'tab.prev') {
       const tabs = sortTabs(await api.tabs.query({ lastFocusedWindow: true }));
       const i = tabs.findIndex((t) => t.id === active.id);

@@ -70,7 +70,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const send = async (cmd) => {
       const now = await tabs.get();
       if (signal.aborted || !now) return { ok: false, error: 'unsupported' };
-      if ((cmd.action === 'point.click' || cmd.action === 'point.type') && !now.active) return { ok: false, error: 'background_tab' };
+      if ((cmd.action === 'point.click' || cmd.action === 'point.type' || cmd.action.startsWith('nav.')) && !now.active) return { ok: false, error: 'background_tab' };
       return route({ ...cmd, tabId }, chromeApi);
     };
     const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };

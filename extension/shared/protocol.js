@@ -13,13 +13,13 @@ export const RATE_STEPS = Object.freeze([0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2,
 export const ERRORS = Object.freeze([
   'restricted_page', 'needs_permission', 'no_media', 'no_focused_field',
   'autoplay_blocked', 'unsupported', 'main_unavailable', 'rate_limited', 'not_skippable_yet',
-  'needs_trusted',
+  'needs_trusted', 'unknown_action',
 ]);
 export const MSG_TYPES = Object.freeze(['auth', 'proof', 'auth-ok', 'cmd', 'ack', 'state', 'ping', 'pong', 'bye', 'remember', 'remembered', 'voice', 'voice-delta', 'voice-result', 'agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']);
 export const MAX_VOICE_CHARS = 500;
 export const VOICE_ERRORS = Object.freeze(['bad_text', 'busy', 'rate_limited', 'no_key', 'provider_error', 'invalid_output', 'timeout']);
 // Point agent (docs/AGENT.md 3.1). AGENT_TOOLS must list the names in extension/agent/tools.js (this file has no imports).
-export const AGENT_TOOLS = Object.freeze(['list_clickables', 'find_clickable', 'list_results', 'move_selector', 'click_selected', 'type_text']);
+export const AGENT_TOOLS = Object.freeze(['list_clickables', 'find_clickable', 'list_results', 'move_selector', 'click_selected', 'type_text', 'navigate']);
 export const AGENT_STEP_KINDS = Object.freeze(['model', 'call', 'result', 'confirm', 'final', 'error']);
 export const AGENT_ERRORS = Object.freeze([...VOICE_ERRORS, 'stopped', 'max_steps', 'needs_permission', 'restricted_page']);
 export const MAX_AGENT_STEPS = 64;
@@ -73,6 +73,10 @@ export const ACTIONS = Object.freeze({
   'tab.activate': (a) => (Number.isSafeInteger(a.id) && a.id >= 0 ? { id: a.id } : null),
   'tab.next': none,
   'tab.prev': none,
+  // Browser back / forward / reload on the active tab (SW only).
+  'nav.back': none,
+  'nav.forward': none,
+  'nav.reload': none,
   'zoom.in': none,
   'zoom.out': none,
   'zoom.reset': none,

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { TOOLS, validateCall, runTool } from '../../extension/agent/tools.js';
 
 const item = (id, label, o = {}) => ({ id, role: 'link', label, region: 'main', inView: true, ad: false, rect: { x: 0, y: 0 }, href: 'https://shop.test/p?token=secret', ...o });
@@ -25,11 +26,11 @@ const items = [item('c1', 'Home', { region: 'nav' }), item('c2', 'Red kettle htt
   item('c3', 'Buy now', { role: 'button' }), item('c4', 'Search', { role: 'searchbox', search: true })];
 const error = async (p, name, args) => (await p.run(name, args)).error;
 
-test('six provider-safe tools; validation error strings', () => {
-  assert.equal(TOOLS.length, 6);
+test('seven provider-safe tools; validation error strings', () => {
+  assert.equal(TOOLS.length, 7);
   assert.ok(!JSON.stringify(TOOLS).includes('additionalProperties'));
   for (const t of TOOLS) for (const [k, s] of Object.entries(t.parameters.properties)) assert.ok(s.description, `${t.name}.${k}`);
-  assert.equal(validateCall('nope', {}), 'Unknown tool "nope". Use one of: list_clickables, find_clickable, list_results, move_selector, click_selected, type_text.');
+  assert.equal(validateCall('nope', {}), 'Unknown tool "nope". Use one of: list_clickables, find_clickable, list_results, move_selector, click_selected, type_text, navigate.');
   assert.equal(validateCall('click_selected', { id: 'x'.repeat(60) }),
     `Invalid arguments for click_selected: id is not an item id like c12 (got "${'x'.repeat(39)}). Schema: {id?: ^c[0-9]{1,5}$}.`);
   for (const [name, args] of [['list_clickables', { limit: 61 }], ['list_clickables', { in_view: 'yes' }], ['find_clickable', {}],
@@ -125,4 +126,17 @@ test('Enter needs a yes outside search boxes only; click and type name the check
   assert.equal((await p.run('type_text', { text: 'kettle', id: 'c2', submit: true })).ok, true);
   await p.run('click_selected', { id: 'c1' });
   assert.deepEqual([p.asked, args], [['submit Message'], ['c2', 'c1']]);
+});
+
+test('navigate: validated, settles, old ids are refused even on the same URL', async () => {
+  assert.match(validateCall('navigate', { to: 'home' }), /to must be one of back\|forward\|reload/);
+  assert.match(validateCall('navigate', {}), /to is required/);
+  const p = page(items, { on: { 'nav.reload': () => ({ ok: true }), 'nav.back': () => ({ ok: false, error: 'unsupported', info: 'no_history' }) } });
+  await p.run('list_clickables', {});
+  assert.equal(await error(p, 'navigate', { to: 'back' }), 'There is no page to go back to.');
+  assert.deepEqual(await p.run('navigate', { to: 'reload' }), { ok: true, page: { title: 'shop.test/s', path: 'shop.test/s' } });
+  assert.ok(p.t >= 500, 'settled');
+  assert.match(await error(p, 'click_selected', { id: 'c1' }), /^The page changed/);
+  const doc = readFileSync(new URL('../../docs/AGENT.md', import.meta.url), 'utf8');
+  for (const s of ['## 4. Tools (7)', '`navigate`', 'There is no page to go back to.', `${TOOLS.map((t) => t.name).join(', ')}.`]) assert.ok(doc.includes(s), s);
 });
