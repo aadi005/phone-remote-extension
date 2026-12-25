@@ -222,17 +222,17 @@ test('agent messages: limits, enums, ids and extras (docs/AGENT.md 3.1)', async 
   assert.deepEqual(dec('agent', { text: '  go  ', x: 1 }).msg.payload, { text: 'go' });
   assert.equal(dec('agent', { text: 'x'.repeat(500) }).ok, true);
   assert.deepEqual(dec('agent-stop', { x: 1 }).msg.payload, {});
-  assert.deepEqual(dec('agent-confirm', { n: 64, ok: false, x: 1 }).msg.payload, { n: 64, ok: false });
-  assert.deepEqual(step({ n: 64, text: 'x'.repeat(300), tool: 'type_text', ok: true, args: {} }).msg.payload, { n: 64, kind: 'call', text: 'x'.repeat(300), tool: 'type_text', ok: true });
+  assert.deepEqual(dec('agent-confirm', { n: 160, ok: false, x: 1 }).msg.payload, { n: 160, ok: false });
+  assert.deepEqual(step({ n: 160, text: 'x'.repeat(300), tool: 'type_text', ok: true, args: {} }).msg.payload, { n: 160, kind: 'call', text: 'x'.repeat(300), tool: 'type_text', ok: true });
   for (const kind of P.AGENT_STEP_KINDS) assert.equal(step({ kind }).ok, true);
-  assert.deepEqual(res({ steps: 64, reply: 'x'.repeat(300), x: 1 }).msg.payload, { ok: true, steps: 64, reply: 'x'.repeat(300) });
+  assert.deepEqual(res({ steps: 160, reply: 'x'.repeat(300), x: 1 }).msg.payload, { ok: true, steps: 160, reply: 'x'.repeat(300) });
   for (const error of P.AGENT_ERRORS) assert.equal(res({ ok: false, error }).ok, true);
   const bad = [
     dec('agent', { text: '   ' }), dec('agent', { text: 'x'.repeat(501) }), dec('agent', { text: 5 }),
-    ...[{ n: 1, ok: 'yes' }, { ok: true }, { n: 0, ok: true }, { n: 65, ok: true }, { n: 1.5, ok: true }, { n: '1', ok: true }].map((p) => dec('agent-confirm', p)),
-    step({ n: 0 }), step({ n: 65 }), step({ n: 1.5 }), step({ kind: 'nope' }),
+    ...[{ n: 1, ok: 'yes' }, { ok: true }, { n: 0, ok: true }, { n: 161, ok: true }, { n: 1.5, ok: true }, { n: '1', ok: true }].map((p) => dec('agent-confirm', p)),
+    step({ n: 0 }), step({ n: 161 }), step({ n: 1.5 }), step({ kind: 'nope' }),
     step({ text: 'x'.repeat(301) }), step({ text: undefined }), step({ tool: 'rm_rf' }), step({ ok: 1 }),
-    res({ ok: 'y' }), res({ steps: 65 }), res({ steps: -1 }), res({ steps: undefined }), res({ reply: 'x'.repeat(301) }), res({ error: 'nope' }),
+    res({ ok: 'y' }), res({ steps: 161 }), res({ steps: -1 }), res({ steps: undefined }), res({ reply: 'x'.repeat(301) }), res({ error: 'nope' }),
   ];
   for (const [i, d] of bad.entries()) assert.equal(d.ok, false, `case ${i}`);
   for (const type of ['agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']) {

@@ -3,7 +3,7 @@ import { scrub } from '../agent/tools.js';
 import { redact } from '../llm/http.js';
 import { MAX_AGENT_STEPS } from '../shared/protocol.js';
 
-// The confirm step waiting for an answer: only the newest step of a live run. 64 and up is declined by the SW.
+// The confirm step waiting for an answer: only the newest step of a live run. 160 and up is declined by the SW.
 export function pendingConfirm(run) {
   const step = run.done ? null : run.steps.at(-1);
   return step?.kind === 'confirm' && step.n < MAX_AGENT_STEPS && step.n !== run.answered ? step : null;

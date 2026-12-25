@@ -117,6 +117,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
 
     const execute = (name, args, run) => {
       signal = run.signal;
+      ctx.turn = run.turn;
       ctx.confirm = (question) => new Promise((resolve) => {
         const n = run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
         if (!(n < MAX_AGENT_STEPS)) return resolve(false); // offscreen drops this step: the phone cannot see it

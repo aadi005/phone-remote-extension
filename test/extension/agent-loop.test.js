@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runAgent, LIMITS } from '../../extension/agent/loop.js';
 import { overloaded } from '../../extension/background/voice.js';
+import { SYSTEM_PROMPT } from '../../extension/agent/prompt.js';
 
 const say = (text) => ({ text, calls: [] });
 const use = (...names) => ({ text: '', calls: names.map((name, i) => ({ id: `${name}${i}`, name, args: {} })), raw: ['raw'] });
@@ -69,22 +70,23 @@ test('invalid calls go back as results; three in a row end the run', async () =>
   assert.equal((await run([fake([nameless])]).done).error, 'invalid_output');
 });
 
-test('limits: 3 calls per turn, 20 per run, 12 LLM calls', async () => {
-  const p = fake([use('a', 'b', 'c', 'd'), say('ok')]);
+test('limits: 5 calls per turn, 50 per run, 25 LLM calls, 180 s, 30 s per chat', async () => {
+  assert.deepEqual([LIMITS.llmCalls, LIMITS.callsPerTurn, LIMITS.toolCalls, LIMITS.runMs, LIMITS.chatMs], [25, 5, 50, 180_000, 30_000]);
+  const p = fake([use('a', 'b', 'c', 'd', 'e', 'f'), say('ok')]);
   const r = run([p]);
   await r.done;
-  assert.deepEqual(r.ran, ['a', 'b', 'c']);
-  assert.deepEqual(results(p), ['ok', 'ok', 'ok', 'Only 3 tool calls per turn; this one was skipped.']);
+  assert.deepEqual(r.ran, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual(results(p), ['ok', 'ok', 'ok', 'ok', 'ok', 'Only 5 tool calls per turn; this one was skipped.']);
   assert.equal(r.steps.filter((s) => s.kind === 'result').at(-1).result.error, results(p).at(-1));
-  const q = fake([use('a', 'b', 'c')]);
+  const q = fake([use('a', 'b', 'c', 'd', 'e')]);
   let executed = 0;
   const s = run([q], { execute: async (name, args, { emit }) => { executed++; emit({ kind: 'confirm' }); return { ok: true }; } });
   const out = await s.done;
   assert.equal(out.error, 'max_steps');
-  assert.equal(q.seen.length, 12);
-  assert.equal(executed, 20);
-  assert.match(results(q).at(-1), /^All 20 tool calls/);
-  assert.match(s.steps.filter((x) => x.kind === 'result').at(-1).text, /^All 20 tool calls/);
+  assert.equal(q.seen.length, 25);
+  assert.equal(executed, 50);
+  assert.match(results(q).at(-1), /^All 50 tool calls/);
+  assert.match(s.steps.filter((x) => x.kind === 'result').at(-1).text, /^All 50 tool calls/);
   assert.equal(s.steps.at(-1).kind, 'error');
 });
 
@@ -110,11 +112,11 @@ test('stop: during a chat, during a tool, and before the run', async () => {
   assert.equal(p.seen.length, 0);
 });
 
-test('timeouts: the 90 s run timer, and a 30 s chat abort', async () => {
+test('timeouts: the 180 s run timer, and a 30 s chat abort', async () => {
   const timers = clock();
   const p = fake([() => { queueMicrotask(() => timers.fire(LIMITS.runMs)); return new Promise(() => {}); }]);
   assert.equal((await run([p], { timers }).done).error, 'timeout');
-  assert.ok(timers.waits.includes(90_000));
+  assert.ok(timers.waits.includes(180_000));
   assert.equal(p.signals[0].aborted, true);
   assert.equal(timers.pending.size, 0);
   const late = Object.assign(new Error('slow'), { name: 'TimeoutError' });
@@ -132,4 +134,14 @@ test('overload: retry once, then the other provider for the rest of the run', as
   const alone = fake([busy]);
   assert.equal((await run([alone]).done).error, 'rate_limited');
   assert.equal(alone.seen.length, 2);
+});
+
+test('execute gets the model turn number', async () => {
+  const turns = [];
+  await run([fake([use('a', 'b'), use('c'), say('ok')])], { execute: async (n, a, { turn }) => { turns.push(turn); return { ok: true }; } }).done;
+  assert.deepEqual(turns, [1, 1, 2]);
+});
+
+test('the system prompt plans multi-part goals', () => {
+  for (const s of [/parts in order/, /result lists the new page's items/, /never list the same page twice/, /"my profile" on GitHub/, /does not exist/, /summary .* of what was done/]) assert.match(SYSTEM_PROMPT, s);
 });

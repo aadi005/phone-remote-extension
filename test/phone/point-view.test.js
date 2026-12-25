@@ -89,10 +89,10 @@ test('agent: step cards, busy state, final once, ring redraw, cards cleared by t
   assert.deepEqual([w.send.disabled, w.stop.hidden, w.ends], [false, true, 1]);
   w.go('next');
   assert.equal(w.cards.kids.length, 0);
-  for (let i = 0; i < 80; i++) w.step({ n: 1, kind: 'model', text: String(i) });
-  assert.equal(w.cards.kids.length, 64);
-  w.step({ n: 64, kind: 'error', text: 'max_steps' });
-  await w.end({ ok: false, error: 'max_steps', steps: 64 });
+  for (let i = 0; i < 200; i++) w.step({ n: 1, kind: 'model', text: String(i) });
+  assert.equal(w.cards.kids.length, 160);
+  w.step({ n: 160, kind: 'error', text: 'max_steps' });
+  await w.end({ ok: false, error: 'max_steps', steps: 160 });
   assert.equal(w.lines().filter((l) => /too many steps/.test(l)).length, 1);
 });
 

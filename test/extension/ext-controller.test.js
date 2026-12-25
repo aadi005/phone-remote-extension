@@ -390,21 +390,21 @@ test('agent: ignored before auth; relayed once authed; oversize and invalid drop
   assert.equal(ofKind(h, 'agent-stop').length, 2);
 });
 
-test('agent-step / agent-result: only DataChannel fields, cut text, 64-step cap, fallback result', async () => {
+test('agent-step / agent-result: only DataChannel fields, cut text, 160-step cap, fallback result', async () => {
   const h = harness();
   await toConnected(h);
   const step = (s) => { const n = h.host().sent.length; h.ctl.onSwMessage({ kind: 'agent-step', id: 'a1', step: s }); return h.host().sent.length > n ? phoneGot(h).payload : null; };
   assert.deepEqual(step({ n: 2, kind: 'result', tool: 'type_text', result: { ok: false, error: 'e' }, text: 'é'.repeat(5000) }), { n: 2, kind: 'result', text: 'é'.repeat(300), tool: 'type_text', ok: false });
   assert.deepEqual(step({ n: 3, kind: 'call', tool: 'delete_everything', args: { a: 1 }, text: '{}' }), { n: 3, kind: 'call', text: '{}' });
-  assert.equal(step({ n: 63, kind: 'call', text: '' }).n, 63);
-  assert.equal(step({ n: 64, kind: 'result', text: '' }), null);
-  assert.equal(step({ n: 70, kind: 'confirm', text: '' }), null);
-  assert.equal(step({ n: 80, kind: 'final', text: 'done' }).n, 64);
-  assert.equal(step({ n: 80, kind: 'error', text: 'timeout' }).n, 64);
+  assert.equal(step({ n: 159, kind: 'call', text: '' }).n, 159);
+  assert.equal(step({ n: 160, kind: 'result', text: '' }), null);
+  assert.equal(step({ n: 170, kind: 'confirm', text: '' }), null);
+  assert.equal(step({ n: 180, kind: 'final', text: 'done' }).n, 160);
+  assert.equal(step({ n: 180, kind: 'error', text: 'timeout' }).n, 160);
   assert.equal(step({ kind: 'call', text: '' }), null);
   assert.equal(step(undefined), null);
   const result = (m) => { h.ctl.onSwMessage({ kind: 'agent-result', id: 'a1', ...m }); return phoneGot(h).payload; };
-  assert.deepEqual(result({ ok: true, reply: 'ok', steps: 90 }), { ok: true, steps: 64, reply: 'ok' });
+  assert.deepEqual(result({ ok: true, reply: 'ok', steps: 190 }), { ok: true, steps: 160, reply: 'ok' });
   const fallback = { ok: false, steps: 0, error: 'provider_error' };
   assert.deepEqual(result({ ok: true, reply: 'é'.repeat(5000), steps: 1 }), fallback);
   assert.deepEqual(result({ ok: false, steps: 1, error: 'secret text' }), fallback);

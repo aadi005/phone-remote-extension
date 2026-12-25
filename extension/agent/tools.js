@@ -62,6 +62,10 @@ const NO_SELECTION = 'Nothing is selected. Call move_selector with an id first, 
 const PASSWORD = 'Refusing to type into a password field.';
 const CHANGED = 'The page changed (navigation). Ids from before are gone; call list_clickables again.';
 
+const NO_MATCH = "No visible match. It may be inside a closed menu: open a menu button (e.g. 'Open user navigation menu') and search again.";
+const SNAPSHOT = 25;
+const DEAD_LINK = 'The page did not change. If this link should open another page: navigate reload, find it again and click it. Do not use back.';
+
 class ToolError extends Error {}
 const stop = (message) => { throw new ToolError(message); };
 
@@ -103,6 +107,18 @@ async function scan(ctx) {
   return info;
 }
 
+// After a page change the next targets come with the result, so the model need not list first.
+async function snapshot(ctx) {
+  ctx.changedTurn = ctx.turn; // calls still queued in this turn were planned on the old page
+  try {
+    const { items } = await scan(ctx); // covered items are no longer inView
+    return { items: items.filter((it) => it.inView && it.label).slice(0, SNAPSHOT).map(({ id, role, label, region }) => ({ id, role, label: scrub(label), region })) };
+  } catch {
+    ctx.scanUrl = null;
+    return {}; // the action itself happened: report it without items
+  }
+}
+
 // The highlighted item (after highlighting `id` when given); null when there is none or it is a password field.
 async function current(ctx, id) {
   if (id !== undefined) await send(ctx, 'point.select', { id });
@@ -126,8 +142,12 @@ async function confirmed(ctx, item, action) {
   if ((await ctx.tabs.get(ctx.tabId)).url !== url || !now || ['id', 'role', 'label', 'href'].some((k) => now[k] !== item[k])) stop(CHANGED);
 }
 
+// A link to another web page (not just another #part of this one).
+const leads = (href, url) => /^https?:/.test(href ?? '') && href.split('#')[0] !== url.split('#')[0];
+
 // Wait for a click or submit to land: 400 ms, then until the tab is complete and its URL has held for 500 ms (4 s cap).
-async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId)) {
+// `from`: a link was pressed on this URL, so it must change first (in-page routers change it late).
+async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId), from) {
   const { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = ctx.settle ?? {};
   const start = now(); await sleep(400);
   let url, since;
@@ -135,7 +155,7 @@ async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId)) {
     const tab = await get();
     if (!tab) return null; // closed
     if (tab.url !== url) { url = tab.url; since = now(); }
-    if ((tab.status === 'complete' && now() - since >= 500) || now() - start >= 4000) return tab;
+    if ((tab.status === 'complete' && tab.url !== from && now() - since >= 500) || now() - start >= 4000) return tab;
     await sleep(250);
   }
 }
@@ -151,18 +171,21 @@ async function press(ctx, action, args, unloads, href) {
   const before = await ctx.tabs.get(ctx.tabId);
   const follow = unloads ? ctx.watchNewTab?.() : undefined;
   let r, lost, tab, moved;
+  const linked = leads(href, before.url);
   try {
     r = await ctx.route({ action, args });
     lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
     if (!lost) unwrap(ctx, r, args);
-    tab = unloads ? await settle(ctx) : await ctx.tabs.get(ctx.tabId);
+    tab = unloads ? await settle(ctx, undefined, linked ? before.url : undefined) : await ctx.tabs.get(ctx.tabId);
   } finally { moved = await follow?.(tab ? before : null, href, (get) => settle(ctx, get)); } // only a press that went through may move the run
   if (moved?.tab) { // ids from the old tab are no good here
     ctx.scanUrl = null;
-    return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(moved.tab) } };
+    return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(moved.tab), ...(await snapshot(ctx)) } };
   }
   const after = { ...outcome(ctx, before, tab), ...(moved?.closed && { new_tab: false }) };
   if (lost && !after.navigated) stop(CHANGED);
+  if (after.navigated) Object.assign(after, await snapshot(ctx));
+  else if (linked) after.hint = DEAD_LINK;
   return { r, lost, after };
 }
 
@@ -177,7 +200,8 @@ const RUN = {
   },
   async find_clickable({ query, role }, ctx) {
     const { items } = await scan(ctx);
-    return { matches: rankMatches(items, query, role).map((m) => ({ ...view(m.item), score: m.score })) };
+    const matches = rankMatches(items, query, role).map((m) => ({ ...view(m.item), score: m.score }));
+    return { matches, ...(!matches.length && { hint: NO_MATCH }) };
   },
   async list_results({ kind, limit = 10 }, ctx) {
     const { items } = await scan(ctx);
@@ -211,7 +235,8 @@ const RUN = {
     if (r?.info === 'no_history') stop(`There is no page to go ${to} to.`);
     unwrap(ctx, r);
     ctx.scanUrl = null; // a new document, even when the URL is the same (reload)
-    return { page: pageOf(await settle(ctx)) };
+    const page = pageOf(await settle(ctx));
+    return { page, ...(await snapshot(ctx)) };
   },
 };
 
@@ -220,6 +245,7 @@ export async function runTool(name, args = {}, ctx) {
   const invalid = validateCall(name, args);
   if (invalid) return { ok: false, error: invalid };
   try {
+    if (args.id !== undefined && ctx.turn !== undefined && ctx.changedTurn === ctx.turn) stop(CHANGED);
     if (args.id !== undefined && ctx.scanUrl !== undefined && (await ctx.tabs.get(ctx.tabId)).url !== ctx.scanUrl) stop(CHANGED); // unseen navigation
     return { ok: true, ...(await RUN[name](args, ctx)) };
   } catch (e) {

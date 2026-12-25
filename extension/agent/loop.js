@@ -1,12 +1,12 @@
 // The Point agent loop (docs/AGENT.md §6). Pure: providers, tools, validator and timers are passed in.
 // History is provider-neutral and sent whole on every chat() call. Never throws: resolves {ok, reply, steps, error?}.
-export const LIMITS = { llmCalls: 12, callsPerTurn: 3, toolCalls: 20, runMs: 90_000, chatMs: 30_000, retryMs: 1500, badStreak: 3 };
-const TURN_LIMIT = 'Only 3 tool calls per turn; this one was skipped.';
-const RUN_LIMIT = 'All 20 tool calls of this run are used; this one was skipped. Reply now.';
+export const LIMITS = { llmCalls: 25, callsPerTurn: 5, toolCalls: 50, runMs: 180_000, chatMs: 30_000, retryMs: 1500, badStreak: 3 };
+const TURN_LIMIT = `Only ${LIMITS.callsPerTurn} tool calls per turn; this one was skipped.`;
+const RUN_LIMIT = `All ${LIMITS.toolCalls} tool calls of this run are used; this one was skipped. Reply now.`;
 const MALFORMED = 'Your last tool call was malformed. Call a listed tool with a JSON object, or reply.';
 
 // providers: [{label, chat({messages, tools, system, signal})}], the chosen one first, then an optional fallback.
-// goal() -> the first user message. execute(name, args, {emit, signal}) -> tool result. signal: the Stop button.
+// goal() -> the first user message. execute(name, args, {emit, signal, turn}) -> tool result. signal: the Stop button.
 export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, signal, timers = globalThis }) {
   const run = new AbortController();
   const abort = (why) => run.abort(why);
@@ -78,7 +78,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
         toolCalls++;
         emit({ kind: 'call', tool: c.name, args: c.args, text: c.argsError ?? JSON.stringify(c.args ?? {}) });
         const invalid = c.argsError ? `Invalid arguments for ${c.name}: ${c.argsError}.` : validate(c.name, c.args);
-        const result = invalid ? { ok: false, error: invalid } : await live(() => execute(c.name, c.args, { emit, signal: run.signal }));
+        const result = invalid ? { ok: false, error: invalid } : await live(() => execute(c.name, c.args, { emit, signal: run.signal, turn: llmCalls }));
         report(result);
         bad = invalid ? bad + 1 : 0;
         if (bad >= LIMITS.badStreak) return fail('invalid_output');

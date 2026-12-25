@@ -117,7 +117,6 @@ test('navigation: settles, survives a lost reply on submit, and retires old ids'
   const r = await clicked.run('click_selected', { id: 'c1' });
   assert.deepEqual([r.navigated, r.page.path], [true, 'shop.test/r']);
   assert.ok(clicked.t >= 900 && clicked.t < 4000);
-  assert.match(await error(clicked, 'click_selected', { id: 'c1' }), /^The page changed/);
   const lost = { ok: false, error: 'unsupported' };
   const sent = await page(items, { on: { 'point.type': go(lost) } }).run('type_text', { text: 'red kettle', id: 'c4', submit: true });
   assert.deepEqual([sent.ok, sent.submitted, sent.navigated], [true, true, true]);
@@ -152,9 +151,55 @@ test('navigate: validated, settles, old ids are refused even on the same URL', a
   const p = page(items, { on: { 'nav.reload': () => ({ ok: true }), 'nav.back': () => ({ ok: false, error: 'unsupported', info: 'no_history' }) } });
   await p.run('list_clickables', {});
   assert.equal(await error(p, 'navigate', { to: 'back' }), 'There is no page to go back to.');
-  assert.deepEqual(await p.run('navigate', { to: 'reload' }), { ok: true, page: { title: 'shop.test/s', path: 'shop.test/s' } });
+  p.ctx.turn = 1;
+  const reloaded = await p.run('navigate', { to: 'reload' });
+  assert.deepEqual(reloaded.page, { title: 'shop.test/s', path: 'shop.test/s' });
   assert.ok(p.t >= 500, 'settled');
   assert.match(await error(p, 'click_selected', { id: 'c1' }), /^The page changed/);
   const doc = readFileSync(new URL('../../docs/AGENT.md', import.meta.url), 'utf8');
   for (const s of ['## 4. Tools (7)', '`navigate`', 'There is no page to go back to.', `${TOOLS.map((t) => t.name).join(', ')}.`]) assert.ok(doc.includes(s), s);
+});
+
+test('a page change returns the new items (no href, none covered or off screen, 25 at most); ids work from the next turn', async () => {
+  const many = [item('c1', 'Hidden', { covered: true }), item('c2', 'Below', { inView: false }), item('c3', ''),
+    ...Array.from({ length: 30 }, (_, i) => item(`c${i + 4}`, `Row ${i}`))];
+  const p = page(many, { on: { 'point.click': (_, q) => { q.url = 'https://shop.test/next'; return { ok: true, info: {} }; } } });
+  p.ctx.turn = 1;
+  const r = await p.run('click_selected', { id: 'c4' });
+  assert.equal(r.items.length, 25);
+  assert.deepEqual(r.items[0], { id: 'c4', role: 'link', label: 'Row 0', region: 'main' });
+  assert.doesNotMatch(JSON.stringify(r), /secret|href|Hidden|Below/);
+  assert.match(await error(p, 'click_selected', { id: 'c5' }), /^The page changed/); // planned on the old page
+  p.ctx.turn = 2;
+  assert.equal((await p.run('move_selector', { id: 'c5' })).ok, true);
+});
+
+test('a failed snapshot keeps the navigation result and leaves ids retired', async () => {
+  const p = page(items, { on: { 'point.scan': () => ({ ok: false, error: 'needs_permission' }), 'nav.back': () => ({ ok: true }) } });
+  assert.deepEqual(await p.run('navigate', { to: 'back' }), { ok: true, page: { title: 'shop.test/s', path: 'shop.test/s' } });
+  assert.match(await error(p, 'click_selected', { id: 'c1' }), /^The page changed/);
+});
+
+test('find_clickable with no match hints at closed menus', async () => {
+  const r = await page(items).run('find_clickable', { query: 'profile' });
+  assert.deepEqual(r.matches, []);
+  assert.equal(r.hint, "No visible match. It may be inside a closed menu: open a menu button (e.g. 'Open user navigation menu') and search again.");
+  assert.equal((await page(items).run('find_clickable', { query: 'home' })).hint, undefined);
+});
+
+test('a pressed link waits for a late URL change; other presses do not', async () => {
+  const late = (href) => {
+    const p = page([item('c1', 'Pulls', { href })]);
+    p.ctx.tabs.get = async () => ({ url: p.t >= 2000 ? 'https://shop.test/pulls' : 'https://shop.test/s', status: 'complete', title: 't' });
+    return p;
+  };
+  assert.equal((await late('https://shop.test/pulls').run('click_selected', { id: 'c1' })).navigated, true);
+  const dead = page([item('c1', 'Profile', { href: 'https://shop.test/me' })]);
+  assert.match((await dead.run('click_selected', { id: 'c1' })).hint, /navigate reload/);
+  for (const href of ['', 'https://shop.test/s#top']) {
+    const p = late(href);
+    assert.equal((await p.run('click_selected', { id: 'c1' })).navigated, false, href);
+    assert.ok(p.t < 2000, href);
+    assert.equal((await late(href).run('click_selected', { id: 'c1' })).hint, undefined);
+  }
 });
