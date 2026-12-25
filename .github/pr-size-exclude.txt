@@ -6,3 +6,4 @@
 test/voice/last-run.json
 extension/shared/
 phone/shared/
+logs/agent-runs/
