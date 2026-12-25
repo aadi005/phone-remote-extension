@@ -159,6 +159,12 @@ Error strings (exact, built in `tools.js`):
   `[class*=ad-slot]`, `ytd-ad-slot-renderer`, or a "Sponsored" badge.
 - **Ring:** one `position:fixed` div in a closed shadow root, `pointer-events:none`, max z-index; follows scroll
   and resize; hides when its element disconnects.
+- **Covered items** (drawer, popup, modal, sticky bar): an item on screen is hit-tested at its centre and four inset
+  points (`elementFromPoint`, open shadow roots). Covered = a fixed/sticky layer it is not in takes the centre or two
+  points, or no point reaches it. Never a D-pad or default target, the ring hides while the selection is covered, and
+  `point.scan` sends `covered: true` (the agent sees it as not `in_view`). A move first centres a blocked item (sticky
+  bar, scroll box) and tests again, at most 5 times. While a `dialog:modal` or `[aria-modal=true]` is showing, only its
+  items count.
 - **D-pad geometry** (pure `PR.point.nearest(cur, cands, dir)`): candidates within the viewport ± half a screen,
   centre ≥ 4 px past the current centre in that direction; score = distance along the direction + 2 × sideways
   offset (0 when they overlap on that axis); lowest wins. If none, scroll 80% of a screen and try once more, then

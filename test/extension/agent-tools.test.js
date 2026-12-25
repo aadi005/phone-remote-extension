@@ -55,6 +55,12 @@ test('list, find, results and move: model sees no href or query string', async (
   assert.equal(out[3].scrolled, true);
 });
 
+test('a covered item is not in view: left out of the list, ranked after an equal uncovered one', async () => {
+  const p = page([item('c1', 'Sort', { covered: true }), item('c2', 'Sort')]);
+  assert.deepEqual((await p.run('list_clickables', {})).items.map((i) => i.id), ['c2']);
+  assert.deepEqual((await p.run('find_clickable', { query: 'sort' })).matches.map((m) => [m.id, m.in_view]), [['c2', true], ['c1', false]]);
+});
+
 test('page error strings', async () => {
   const p = page(items);
   assert.equal(await error(p, 'click_selected', {}), 'Nothing is selected. Call move_selector with an id first, or pass "id".');

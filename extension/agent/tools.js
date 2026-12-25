@@ -91,6 +91,7 @@ function unwrap(ctx, r, args = {}) {
 async function scan(ctx) {
   ctx.scanUrl = (await ctx.tabs.get(ctx.tabId)).url; // ids belong to this page
   const info = await send(ctx, 'point.scan');
+  for (const it of info.items) if (it.covered) it.inView = false; // behind a drawer, popup or bar: not on screen to the user
   const nums = info.items.map((it) => Number(it.id.slice(1)));
   ctx.range = nums.length ? `c${Math.min(...nums)}–c${Math.max(...nums)}` : null;
   return info;

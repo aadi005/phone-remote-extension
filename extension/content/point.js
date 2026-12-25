@@ -18,6 +18,8 @@
   const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
   const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
+  const MODAL = 'dialog:modal,[aria-modal="true"]';
+  const SAMPLES = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]; // centre first
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const MAX = 400;
   const ids = new WeakMap(); // element -> 'c12'
@@ -73,16 +75,18 @@
   const onScreen = (r, margin = 0) => r.bottom > -g.innerHeight * margin && r.top < g.innerHeight * (1 + margin)
     && r.right > -g.innerWidth * margin && r.left < g.innerWidth * (1 + margin);
 
-  // -> {list:[{el, rect (viewport)}], sponsored:Set<card>, frames, hasMain}
+  // -> {list:[{el, rect (viewport)}], sponsored:Set<card>, modals:[el], frames, hasMain}
   function collect() {
     const found = new Map(); // el -> rect
     const sponsored = new Set();
+    const modals = [];
     let frames = 0, hasMain = false;
     const walk = (root) => {
       for (const el of root.querySelectorAll('*')) {
         const t = tag(el);
         if (t === 'iframe' || t === 'frame') frames++;
         if (t === 'main' || attr(el, 'role') === 'main') hasMain = true;
+        if (el.matches(MODAL)) modals.push(el);
         if (!el.childElementCount && el.textContent.trim() === 'Sponsored') { const card = el.closest(CARD); if (card) sponsored.add(card); }
         if ((el.matches(NATIVE) || el.matches(WEAK)) && !(t === 'input' && el.type === 'hidden')) {
           const r = el.getBoundingClientRect();
@@ -109,7 +113,7 @@
       const keep = new Set([...list].sort((a, b) => far(a) - far(b)).slice(0, MAX));
       list = list.filter((c) => keep.has(c));
     }
-    return { list, sponsored, frames, hasMain };
+    return { list, sponsored, modals, frames, hasMain };
   }
   // What the SW sees of one item (ranking and risk checks live there).
   function describe(el, rect = el.getBoundingClientRect(), sponsored = new Set()) {
@@ -129,12 +133,72 @@
     };
   }
   const brief = (el) => ({ id: idOf(el), role: role(el), label: label(el).slice(0, 60) });
-  // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> the best candidate or null
-  function nearest(cur, cands, dir) {
+  // ---- occlusion, by position (viewport coordinates) ----
+  const above = (n) => n.assignedSlot || parentOf(n);
+  // What a click at (x, y) lands on, open shadow roots included (our ring is pointer-events:none, so never it).
+  function hitAt(x, y) {
+    let hit = g.document.elementFromPoint(x, y);
+    for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint(x, y)) && deeper !== hit;) hit = deeper;
+    return hit;
+  }
+  // The hit is el, inside it, or one of its <label>s (styled checkboxes sit under theirs).
+  function reaches(el, hit) {
+    for (let n = hit; n; n = above(n)) if (n === el || Array.prototype.includes.call(el.labels || [], n)) return true;
+    return false;
+  }
+  // The hit belongs to a fixed or sticky layer that el is not in: a drawer, popup, backdrop or stuck bar.
+  function onLayer(el, hit) {
+    const own = new Set();
+    for (let n = el; n; n = above(n)) own.add(n);
+    for (let n = hit; n && !own.has(n); n = above(n)) if (/^(fixed|sticky)$/.test(g.getComputedStyle(n).position)) return true;
+    return false;
+  }
+  // The parts of el's boxes inside the viewport (a wrapped link has one per line).
+  const shownBoxes = (el) => [...el.getClientRects()].map((r) => ({
+    left: Math.max(r.left, 0), right: Math.min(r.right, g.innerWidth), top: Math.max(r.top, 0), bottom: Math.min(r.bottom, g.innerHeight),
+  })).filter((b) => b.right - b.left >= 1 && b.bottom - b.top >= 1);
+  // Is el, on screen, hidden from the user? Yes when a layer is over its centre or two of its points, or no sample
+  // reaches it at all. Off screen there is nothing to test: false.
+  function covered(el) {
+    const boxes = shownBoxes(el);
+    let reached = false, layered = 0;
+    for (const b of boxes) {
+      for (const [fx, fy] of SAMPLES) {
+        const hit = hitAt(b.left + (b.right - b.left) * fx, b.top + (b.bottom - b.top) * fy);
+        if (reaches(el, hit)) reached = true;
+        else if (onLayer(el, hit) && (layered += fx === 0.5 ? 2 : 1) > 1) return true;
+      }
+    }
+    return boxes.length > 0 && !reached;
+  }
+  // The showing, topmost explicit modal; while there is one only its items count (unless it has none).
+  const activeModal = (modals) => modals.findLast((m) => { const r = m.getBoundingClientRect(); return visible(m, r) && onScreen(r) && !covered(m); });
+  const within = (el, box) => !!up(el, (n) => n === box);
+  function scoped({ list, modals }) {
+    const modal = activeModal(modals);
+    const inside = modal ? list.filter((c) => within(c.el, modal)) : [];
+    return inside.length ? inside : list;
+  }
+  const centreOn = (el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+  // Best first, the first item the user can see. One that cannot be tested or is blocked (off screen, clipped by a
+  // scroll box, under a sticky bar) is centred and tested again, a few times at most; still blocked: the page goes back.
+  function firstClear(cands, tries = 5) {
+    return cands.find(({ el }) => {
+      if (onScreen(el.getBoundingClientRect()) && !covered(el)) return true;
+      if (tries-- <= 0) return false;
+      const left = g.scrollX, top = g.scrollY;
+      centreOn(el);
+      if (!covered(el)) return true;
+      g.scrollTo({ left, top, behavior: 'instant' });
+      return false;
+    });
+  }
+  // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> candidates, best first
+  function ranked(cur, cands, dir) {
     const [dx, dy] = DIRS[dir];
     const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
     const [cx, cy] = mid(cur.rect);
-    let best = null, bestScore = Infinity;
+    const scored = [];
     for (const c of cands) {
       const [x, y] = mid(c.rect);
       const along = (x - cx) * dx + (y - cy) * dy;
@@ -142,10 +206,11 @@
       const [a, b] = [cur.rect, c.rect];
       const overlap = dx ? b.top < a.top + a.height && a.top < b.top + b.height : b.left < a.left + a.width && a.left < b.left + b.width;
       const score = along + (overlap ? 0 : 2 * Math.abs(dx ? y - cy : x - cx));
-      if (score < bestScore) { best = c; bestScore = score; }
+      scored.push({ c, score });
     }
-    return best;
+    return scored.sort((a, b) => a.score - b.score).map((s) => s.c);
   }
+  const nearest = (cur, cands, dir) => ranked(cur, cands, dir)[0] || null;
   let host = null, box = null, tick = null;
   function hideRing() {
     if (tick !== null) { clearInterval(tick); tick = null; }
@@ -154,6 +219,7 @@
   function drawRing() {
     const el = byId(selected);
     if (!el) { hideRing(); return; }
+    if (covered(el)) { box.style.display = 'none'; return; } // e.g. a drawer opened over it: back when it closes
     const r = el.getBoundingClientRect();
     Object.assign(box.style, { display: 'block', left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 2}px`, height: `${r.height + 2}px` });
   }
@@ -173,18 +239,26 @@
   const fail = (info, error = 'unsupported') => ({ ok: false, error, info });
   const ok = (info) => ({ ok: true, info });
   const reveal = (el) => !onScreen(el.getBoundingClientRect()) && (el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true); // -> scrolled
-  function select(el) { selected = idOf(el); const scrolled = reveal(el); showRing(); return scrolled; }
-  const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
-  // Focused item, else first on-screen main item, else first on screen.
-  function pickDefault(list) {
-    const active = PR.keyboard?.deepActive();
-    return (list.find((c) => c.el === active) || list.find((c) => onScreen(c.rect) && region(c.el) === 'main')
-      || list.find((c) => onScreen(c.rect)) || list[0])?.el;
+  function select(el) {
+    selected = idOf(el);
+    const scrolled = reveal(el);
+    if (covered(el)) centreOn(el); // under a sticky bar
+    showRing();
+    return scrolled;
   }
-  function show() { // a selection still on screen stays: a redraw must not move it
+  const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
+  // Focused item, else first on-screen main item, else first on screen, else one off screen; never a covered one.
+  function pickDefault(found) {
+    const list = scoped(found);
+    const active = PR.keyboard?.deepActive();
+    const seen = list.filter((c) => onScreen(c.rect));
+    return (firstClear(list.filter((c) => c.el === active)) || [...seen.filter((c) => region(c.el) === 'main'), ...seen].find((c) => !covered(c.el))
+      || firstClear(list.filter((c) => !onScreen(c.rect))))?.el;
+  }
+  function show() { // a selection still on screen and uncovered stays: a redraw must not move it
     let el = byId(selected);
     const r = el?.getBoundingClientRect();
-    if (!el || !visible(el, r) || !onScreen(r)) el = pickDefault(collect().list);
+    if (!el || !visible(el, r) || !onScreen(r) || covered(el)) el = pickDefault(collect());
     if (!el) return fail('no_items');
     select(el);
     return ok(brief(el));
@@ -192,7 +266,7 @@
   function move(dir) {
     let el = byId(selected);
     if (!el || !onScreen(el.getBoundingClientRect(), 0.5)) return show(); // nothing to move from
-    const find = () => nearest({ rect: el.getBoundingClientRect() }, collect().list.filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir);
+    const find = () => firstClear(ranked({ rect: el.getBoundingClientRect() }, scoped(collect()).filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir));
     let next = find();
     let scrolled = false;
     if (!next) {
@@ -209,14 +283,9 @@
   // A viewport point where a real click lands on el: the middle of the visible part of one of its boxes (a wrapped link's
   // bounding-box centre can be between its lines), or null when something else is on top there.
   function hitPoint(el) {
-    for (const r of el.getClientRects()) {
-      const left = Math.max(r.left, 0), right = Math.min(r.right, g.innerWidth);
-      const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, g.innerHeight);
-      if (right - left < 1 || bottom - top < 1) continue;
-      const x = Math.round((left + right) / 2), y = Math.round((top + bottom) / 2);
-      let hit = g.document.elementFromPoint(x, y);
-      for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint(x, y)) && deeper !== hit;) hit = deeper;
-      for (let n = hit; n; n = n.assignedSlot || parentOf(n)) if (n === el) return { x, y };
+    for (const b of shownBoxes(el)) {
+      const x = Math.round((b.left + b.right) / 2), y = Math.round((b.top + b.bottom) / 2);
+      if (reaches(el, hitAt(x, y))) return { x, y };
     }
     return null;
   }
@@ -225,7 +294,7 @@
     const { x, y } = centre(el);
     let at = x >= 0 && x < g.innerWidth && y >= 0 && y < g.innerHeight ? hitPoint(el) : null;
     if (!at) {
-      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      centreOn(el);
       at = hitPoint(el);
     }
     return at ? ok(at) : fail('covered');
@@ -285,8 +354,12 @@
     if (action === 'point.move') return Object.hasOwn(DIRS, args.dir) ? move(args.dir) : fail('bad_dir');
     if (action === 'point.clear') { selected = null; hideRing(); return ok(); }
     if (action === 'point.scan') {
-      const { list, sponsored, frames, hasMain } = collect();
-      const items = list.filter((c) => !isPassword(c.el)).map((c) => describe(c.el, c.rect, sponsored));
+      const { list, sponsored, modals, frames, hasMain } = collect();
+      const modal = activeModal(modals);
+      const items = list.filter((c) => !isPassword(c.el)).map((c) => ({
+        ...describe(c.el, c.rect, sponsored),
+        ...(onScreen(c.rect) && ((modal && !within(c.el, modal)) || covered(c.el)) && { covered: true }),
+      }));
       return ok({ items, frames_skipped: frames, has_main: hasMain });
     }
     if (action === 'point.state') {
