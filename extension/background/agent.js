@@ -28,6 +28,15 @@ globalThis.chrome?.tabs?.onRemoved?.addListener(forgetAgentTab);
 export function stopAgent(id) { if (current && current.id === id) current.stop.abort(); }
 export function stopAllAgents() { current?.stop.abort(); }
 
+// Same origin and path. The content script cuts a long href at 300, so a cut path only has to start the URL's path.
+function sameTarget(href, url) {
+  try {
+    const a = new URL(href), b = new URL(url);
+    const cut = href.length >= 300 && !/[?#]/.test(href);
+    return a.origin === b.origin && (cut ? b.pathname.startsWith(a.pathname) : a.pathname === b.pathname);
+  } catch { return false; }
+}
+
 // Posts {kind:'agent-step', id, step} per step, then one {kind:'agent-result', id, ok, reply, steps, error?}.
 // confirm({label, action}, {id, n, signal}) -> Promise<boolean> is the human's answer to confirm step n.
 // deps (tests): {chromeApi, route, runTool, chat: {gemini, openrouter}, confirm, timers, settle}
@@ -91,20 +100,24 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       return route({ ...cmd, tabId }, chromeApi);
     };
     const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
-    // Watch one press. -> (went) => true when it opened a tab that came to the front and the run is now bound to it.
+    // Watch one press. -> (from, href, land): undefined (stay), {tab} (the run is now bound to it) or {closed} (it went
+    // away first). Followed only when it is the one tab the press opened, in front, in the same window, on a host we
+    // have access to and, for a link, at the link's address. land(get) waits for it to load; null when it is gone.
     ctx.watchNewTab = () => {
       const opened = [];
       const onCreated = (t) => { if (t.openerTabId === tabId) opened.push(t.id); };
       chromeApi.tabs.onCreated?.addListener(onCreated);
-      return async (went) => {
+      return async (from, href, land) => {
         chromeApi.tabs.onCreated?.removeListener(onCreated);
-        for (const newId of went ? opened : []) {
-          const t = await chromeApi.tabs.get(newId).catch(() => null);
-          if (!t?.active || t.incognito || isRestricted(t.pendingUrl || t.url)) continue;
-          ctx.tabId = tabId = newId;
-          return true;
-        }
-        return false;
+        if (!from || opened.length !== 1) return; // two or more: which one the press meant is a guess
+        const [newId] = opened;
+        const t = await land(() => chromeApi.tabs.get(newId).catch(() => null));
+        if (!t) return { closed: true };
+        const url = t.url || t.pendingUrl; // the page whose title and path would be reported
+        if (!t.active || t.windowId !== from.windowId || t.incognito || isRestricted(url) || !(await hasAccess({ url }, chromeApi))
+          || (href && !sameTarget(href, t.pendingUrl || t.url))) return; // so a link that redirects elsewhere is not followed
+        ctx.tabId = tabId = newId;
+        return { tab: t };
       };
     };
 

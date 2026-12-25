@@ -409,9 +409,9 @@ test('clobbered form properties neither hang nor break show, move or scan', { ti
 });
 
 test('search submit puts the suggestion list away; a list over the pressed item is closed once', async () => {
-  const q = h('input', { type: 'search' }, [0, 0, 200, 20]);
+  const q = h('input', { type: 'search', 'aria-controls': 'sug' }, [0, 0, 200, 20]);
   const hit = btn('Video', 100);
-  const list = h('ul', { role: 'listbox' }, [0, 40, 400, 300]);
+  const list = h('ul', { id: 'sug', role: 'listbox' }, [0, 40, 400, 300]);
   const note = h('input', { type: 'text' }, [500, 0, 200, 20]);
   const e = env([q, hit, note, list]);
   q.onblur = () => { list.pos = { left: 0, top: 0, width: 0, height: 0 }; };
@@ -420,8 +420,10 @@ test('search submit puts the suggestion list away; a list over the pressed item 
   const id = (name) => items.find((i) => i.label === name).id;
   list.pos = { left: 0, top: 0, width: 0, height: 0 };
   await e.run('point.select', { id: items[0].id });
+  q.attrs['aria-expanded'] = 'true';
   assert.equal((await e.run('point.type', { text: 'tie', submit: true, id: items[0].id })).ok, true);
   assert.deepEqual(q.events.slice(-3), ['keydown', 'keyup', 'blur']);
+  delete q.attrs['aria-expanded'];
   q.events.length = 0; open();
   assert.equal((await e.run('point.select', { id: id('Video') })).ok, true);
   assert.deepEqual(q.events, ['keydown', 'keyup', 'blur']);
@@ -430,5 +432,29 @@ test('search submit puts the suggestion list away; a list over the pressed item 
   assert.deepEqual(q.events, ['keydown', 'keyup', 'blur']);
   list.attrs.role = 'dialog'; q.events.length = 0; q.focus();
   assert.equal((await e.run('point.click')).info, 'covered'); // not a suggestion list: left alone
+  assert.deepEqual(q.events, []);
+});
+
+test('Escape only for the field\'s own open list, never inside a dialog; an unrelated list is left alone', async () => {
+  const cases = [['div', {}, 1], ['div', { 'aria-expanded': 'true' }, 2], ['div', { 'aria-controls': 'sug' }, 2],
+    ['dialog', { 'aria-expanded': 'true' }, 1], ['div', { role: 'combobox', 'aria-expanded': 'false' }, 1]];
+  for (const [wrap, attrs, keys] of cases) { // keys: Enter, plus Escape only when due
+    const q = h('input', { type: 'search', ...attrs }, [0, 0, 200, 20]);
+    const e = env([h(wrap, {}, null, [q]), h('ul', { id: 'sug', role: 'listbox' }, [0, 40, 400, 300])]);
+    const id = (await e.scan()).items.find((i) => i.role !== 'option').id;
+    await e.run('point.select', { id });
+    q.events.length = 0;
+    assert.equal((await e.run('point.type', { text: 'tie', submit: true, id })).ok, true);
+    assert.equal(q.events.filter((x) => x === 'keydown').length, keys, `${wrap} ${JSON.stringify(attrs)}`);
+    assert.equal(q.events.at(-1), 'blur');
+  }
+  const q = h('input', { type: 'search' }, [0, 0, 200, 20]);
+  const list = h('ul', { role: 'listbox' }, [0, 40, 400, 300]);
+  const e = env([q, btn('Video', 100), list]);
+  list.pos = { left: 0, top: 0, width: 0, height: 0 };
+  const id = await e.idOf('Video');
+  list.pos = { left: 0, top: 40, width: 400, height: 300 };
+  q.focus();
+  assert.equal((await e.run('point.select', { id })).info, 'covered');
   assert.deepEqual(q.events, []);
 });

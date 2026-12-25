@@ -209,18 +209,29 @@
     restore();
     return false;
   }
-  // Escape, then blur: how a user puts away a field's suggestion list. Only while that field still has the focus.
+  // The field's suggestion list, by what the field itself says: expanded, or the nodes it names.
+  const expanded = (field) => attr(field, 'aria-expanded') === 'true';
+  const named = (field) => `${attr(field, 'aria-controls')} ${attr(field, 'aria-owns')} ${attr(field, 'aria-activedescendant')}`
+    .split(/\s+/).map((i) => i && field.getRootNode().getElementById?.(i)).filter(Boolean);
+  const isList = (n) => attr(n, 'role') === 'listbox';
+  const listOpen = (field) => expanded(field) || named(field).some((o) => {
+    const list = up(o, isList, above) || o.querySelector?.('[role="listbox"]');
+    return !!list && visible(list, list.getBoundingClientRect());
+  });
+  // Blur, after an Escape when a list is open: how a user puts it away. In a dialog Escape would close the dialog, so
+  // blur only. Only while that field still has the focus.
   function closeSuggestions(field) {
     if (PR.keyboard?.deepActive() !== field) return;
-    PR.keyboard.handle('key.special', { key: 'Escape', count: 1, _pick: true });
+    if (listOpen(field) && !up(field, (n) => n.matches('dialog,[role="dialog"],[aria-modal="true"]'), above)) {
+      PR.keyboard.handle('key.special', { key: 'Escape', count: 1, _pick: true });
+    }
     field.blur?.();
   }
-  // The one cover we may close ourselves: the focused field's own suggestion list (or any listbox) over el.
+  // The one cover we may close ourselves: the focused field's own suggestion list over el.
   function uncover(el) {
     const field = PR.keyboard?.deepActive();
     if (!field || field === el || !field.matches(FIELD)) return false;
-    const owned = `${attr(field, 'aria-controls')} ${attr(field, 'aria-owns')}`.split(/\s+/).filter(Boolean);
-    const popup = (n) => attr(n, 'role') === 'listbox' || owned.includes(n.id);
+    const popup = (n) => isList(n) && (expanded(field) || named(field).some((o) => within(o, n) || within(n, o)));
     if (!shownBoxes(el).some((b) => up(hitAt((b.left + b.right) / 2, (b.top + b.bottom) / 2), popup, above))) return false;
     closeSuggestions(field);
     return true;

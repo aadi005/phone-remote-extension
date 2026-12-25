@@ -10,7 +10,7 @@ const mkPort = () => { const msgs = []; return { msgs, postMessage: (m) => msgs.
 
 function world(o = {}) {
   const w = { t: 0, active: 1, sent: [], seen: [], selected: { id: 'c1', role: 'button', label: 'Buy "now"\n https://x.test/a?sid=zz' } };
-  const tabs = { 1: { id: 1, title: 'Shop', url: 'https://shop.test/p?q=hidden', status: 'complete', ...o.tab }, 2: { id: 2, title: 'Other', url: 'https://other.test/' } };
+  const tabs = { 1: { id: 1, title: 'Shop', url: 'https://shop.test/p?q=hidden', status: 'complete', windowId: 7, ...o.tab }, 2: { id: 2, title: 'Other', url: 'https://other.test/', windowId: 7 } };
   w.chromeApi = {
     storage: { local: { get: async () => ({ voice: o.voice ?? { provider: 'gemini', geminiKey: PLANTED, openrouterKey: OTHER } }) } },
     tabs: { query: async () => [tabs[w.active]], get: async (id) => { if (w.closed) throw new Error('No tab'); return { ...tabs[id], active: id === w.active }; } },
@@ -142,45 +142,81 @@ test('nav.* is refused on a background tab', async () => {
   assert.deepEqual(w.sent, ['1 point.state']);
 });
 
-// Fake chrome.tabs events: a click opens tab 3 from the run's tab and brings it to the front.
-function opening(w, tab) {
+// Fake chrome.tabs events: a click opens tab 3 (and tab 4 with `two`) from the run's tab and brings it to the front.
+function opening(w, { opener = 1, two, closes, ...tab } = {}) {
   const on = new Set();
   const get = w.chromeApi.tabs.get;
+  const made = { id: 3, title: 'Kettle', url: 'https://shop.test/k?ref=x', status: 'complete', windowId: 7, ...tab };
   w.chromeApi.tabs.onCreated = { addListener: (f) => on.add(f), removeListener: (f) => on.delete(f) };
-  w.chromeApi.tabs.get = async (id) => (id === 3 ? { id: 3, title: 'Kettle', url: 'https://shop.test/k?ref=x', status: 'complete', ...tab, active: w.active === 3 } : get(id));
+  w.chromeApi.tabs.get = async (id) => {
+    if (id !== 3) return get(id);
+    if (closes) { w.active = 1; throw new Error('No tab'); }
+    return { ...made, active: w.active === 3 };
+  };
   const route = w.route;
   w.route = async (cmd) => {
     const r = await route(cmd);
-    if (cmd.action === 'point.click') { w.active = 3; for (const f of on) f({ id: 3, openerTabId: tab.opener ?? 1 }); }
+    if (cmd.action === 'point.click') {
+      w.active = 3;
+      for (const f of on) for (const id of two ? [3, 4] : [3]) f({ id, openerTabId: opener });
+    }
     return r;
   };
   return on;
 }
 const click = [use('click_selected'), use('click_selected'), say('Done.')];
 const results = (steps) => steps.filter((s) => s.kind === 'result').map((s) => s.result ?? s);
+const link = (href) => ({ id: 'c1', role: 'link', label: 'Kettle', ...(href && { href }) });
 
-test('a click that opens a tab moves the run there; old ids are refused', async () => {
-  const w = world({});
-  w.selected = { id: 'c1', role: 'link', label: 'Kettle' };
-  const on = opening(w, {});
-  const { steps } = await w.run([use('click_selected'), use('click_selected', { id: 'c1' }), use('list_clickables'), say('Done.')], 'open it');
-  const out = JSON.stringify(results(steps));
-  assert.match(out, /"navigated":true,"new_tab":true,"page":\{"title":"Kettle","path":"shop.test\/k"\}/);
-  assert.match(out, /Ids from before are gone/);
-  assert.equal(w.sent.at(-1), '3 point.scan');
-  assert.equal(on.size, 0);
-  forgetAgentTab(3);
+test('a click that opens a tab moves the run there; old ids are refused; the href is not shown', async () => {
+  const cut = `https://shop.test/${'k'.repeat(282)}`; // the content script's 300 limit
+  for (const [href, tab] of [['https://shop.test/k?sid=zzhref', {}], [undefined, {}], [cut, { url: `${cut}kkk` }],
+    ['https://shop.test/go?sid=zzhref', { pendingUrl: 'https://shop.test/go', url: '' }]]) {
+    const w = world({});
+    w.selected = link(href);
+    const on = opening(w, tab);
+    const { steps } = await w.run([use('click_selected'), use('click_selected', { id: 'c1' }), use('list_clickables'), say('Done.')], 'open it');
+    const out = JSON.stringify(results(steps));
+    assert.match(out, /"navigated":true,"new_tab":true,"page":\{"title":"Kettle"/);
+    assert.match(out, /Ids from before are gone/);
+    assert.doesNotMatch(JSON.stringify(w.seen), /zzhref/);
+    assert.equal(w.sent.at(-1), '3 point.scan');
+    assert.equal(on.size, 0);
+    forgetAgentTab(3);
+  }
 });
 
-test('a tab the click did not open, or an incognito or restricted one, is not followed', async () => {
-  for (const tab of [{ opener: 2 }, { incognito: true }, { url: 'chrome://settings' }]) {
+test('not followed: other opener or window, a popup, two tabs, another address, incognito, restricted', async () => {
+  const cases = [{ opener: 2 }, { windowId: 8 }, { windowId: 9, url: 'https://shop.test/popup' }, { two: true }, { incognito: true },
+    { url: 'chrome://settings' }, { href: 'https://shop.test/other' }, { href: 'https://ads.test/k' }];
+  for (const { href, ...tab } of cases) {
     const w = world({});
-    w.selected = { id: 'c1', role: 'link', label: 'Kettle' };
+    w.selected = link(href);
     const on = opening(w, tab);
     const { steps } = await w.run(click, 'open it');
     const out = JSON.stringify(results(steps));
-    assert.doesNotMatch(out, /new_tab/);
+    assert.doesNotMatch(out, /new_tab/, JSON.stringify(tab));
     assert.match(out, /no longer in front/);
     assert.equal(on.size, 0);
   }
+});
+
+test('a new tab on a host without access is not followed and its title never reaches the model', async () => {
+  const w = world({});
+  w.selected = link();
+  w.chromeApi.permissions.contains = async ({ origins }) => origins[0] === 'https://shop.test/*';
+  opening(w, { url: 'https://secret.test/x', title: 'zzsecrettitle' });
+  const { steps } = await w.run(click, 'open it');
+  assert.doesNotMatch(JSON.stringify([steps, w.seen]), /zzsecrettitle|secret\.test|"new_tab"/);
+  assert.ok(!w.sent.some((s) => s.startsWith('3 ')));
+});
+
+test('a new tab that closes itself leaves the run on the old tab', async () => {
+  const w = world({});
+  w.selected = link();
+  opening(w, { closes: true });
+  const { steps, result } = await w.run([use('click_selected'), use('list_clickables'), say('Done.')], 'open it');
+  assert.match(JSON.stringify(results(steps)), /"navigated":false,"page":\{[^}]*\},"new_tab":false/);
+  assert.equal(result.ok, true);
+  assert.equal(w.sent.at(-1), '1 point.scan');
 });

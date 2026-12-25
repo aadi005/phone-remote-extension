@@ -127,12 +127,13 @@ async function confirmed(ctx, item, action) {
 }
 
 // Wait for a click or submit to land: 400 ms, then until the tab is complete and its URL has held for 500 ms (4 s cap).
-async function settle(ctx) {
+async function settle(ctx, get = () => ctx.tabs.get(ctx.tabId)) {
   const { sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = ctx.settle ?? {};
   const start = now(); await sleep(400);
   let url, since;
   for (;;) {
-    const tab = await ctx.tabs.get(ctx.tabId);
+    const tab = await get();
+    if (!tab) return null; // closed
     if (tab.url !== url) { url = tab.url; since = now(); }
     if ((tab.status === 'complete' && now() - since >= 500) || now() - start >= 4000) return tab;
     await sleep(250);
@@ -146,7 +147,7 @@ function outcome(ctx, before, tab) {
 }
 
 // Click or type. It can unload the page before the reply arrives (`lost`): success only if the URL then changed.
-async function press(ctx, action, args, unloads) {
+async function press(ctx, action, args, unloads, href) {
   const before = await ctx.tabs.get(ctx.tabId);
   const follow = unloads ? ctx.watchNewTab?.() : undefined;
   let r, lost, tab, moved;
@@ -155,12 +156,12 @@ async function press(ctx, action, args, unloads) {
     lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
     if (!lost) unwrap(ctx, r, args);
     tab = unloads ? await settle(ctx) : await ctx.tabs.get(ctx.tabId);
-  } finally { moved = await follow?.(!!tab); } // only a press that went through may move the run
-  if (moved) { // ids from the old tab are no good here
+  } finally { moved = await follow?.(tab ? before : null, href, (get) => settle(ctx, get)); } // only a press that went through may move the run
+  if (moved?.tab) { // ids from the old tab are no good here
     ctx.scanUrl = null;
-    return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(await settle(ctx)) } };
+    return { r, lost, after: { navigated: true, new_tab: true, page: pageOf(moved.tab) } };
   }
-  const after = outcome(ctx, before, tab);
+  const after = { ...outcome(ctx, before, tab), ...(moved?.closed && { new_tab: false }) };
   if (lost && !after.navigated) stop(CHANGED);
   return { r, lost, after };
 }
@@ -195,7 +196,7 @@ const RUN = {
   async click_selected({ id }, ctx) {
     const item = await target(ctx, id);
     if (isRisky(item)) await confirmed(ctx, item, 'click');
-    return { clicked: short(item), ...(await press(ctx, 'point.click', { id: item.id }, true)).after };
+    return { clicked: short(item), ...(await press(ctx, 'point.click', { id: item.id }, true, item.href)).after };
   },
   async type_text({ text, submit = false, id }, ctx) {
     const word = unsaidWord(text, ctx.request);
