@@ -1,6 +1,7 @@
 // Point agent goals from the phone (docs/AGENT.md §6): settings, tab, tools and per-tab memory around agent/loop.js.
 // One run at a time. Keys never go into posted messages; provider error text is never posted.
 import { route as realRoute } from './router.js';
+import { startRun, addStep, endRun } from './panel.js';
 import { pickTarget } from './targets.js';
 import { isRestricted, hasAccess } from './permissions.js';
 import { overloaded } from './voice.js';
@@ -36,8 +37,13 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
   const clean = (value) => (value === undefined ? value : JSON.parse(keys.reduce(redact, JSON.stringify(value))));
   const raw = (m) => port.postMessage({ ...m, id });
   // The phone waits for a result: if one cannot be posted, try a minimal one. A second failure means offscreen is gone.
-  const post = (m) => { try { raw(clean(m)); } catch { try { if (m.kind === 'agent-result') raw({ kind: m.kind, ok: false, steps: 0, error: 'provider_error' }); } catch { /* gone */ } } };
-  const done = ({ ok = false, reply = '', steps = 0, error }) => post({ kind: 'agent-result', ok, reply: reply.slice(0, 300), steps, ...(error && { error }) });
+  let shown; // this run in the side panel; the panel never affects what the phone gets
+  const panel = (fn) => { try { if (shown) fn(); } catch { /* panel only */ } };
+  const post = (m) => { if (m.kind === 'agent-step') panel(() => addStep(shown, clean(m.step))); try { raw(clean(m)); } catch { try { if (m.kind === 'agent-result') raw({ kind: m.kind, ok: false, steps: 0, error: 'provider_error' }); } catch { /* gone */ } } };
+  const done = ({ ok = false, reply = '', steps = 0, error }) => {
+    panel(() => endRun(shown, clean({ ok, reply, ...(error && { error }) })));
+    post({ kind: 'agent-result', ok, reply: reply.slice(0, 300), steps, ...(error && { error }) });
+  };
   // Last failure for the laptop only (session storage, never posted). Keys removed, URL queries stripped, bounded.
   const store = (run) => { try { Promise.resolve(run(chromeApi.storage?.session)).catch(() => {}); } catch { /* never throw */ } };
   const note = (error, e) => store((s) => s?.set?.({ agentLastError: { at: Date.now(), error, message: scrub(keys.reduce(redact, String(e?.message ?? e)), 300) } }));
@@ -55,8 +61,19 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     // The saved model belongs to the chosen provider; the fallback uses its own default.
     const providers = [provider, provider === 'gemini' ? 'openrouter' : 'gemini'].filter((name) => settings[`${name}Key`]).map((name) => ({
       label: PROVIDER[name].label,
-      chat: (req) => (deps.chat?.[name] ?? PROVIDER[name].chat)({ ...req, key: settings[`${name}Key`], model: (name === provider && model) || PROVIDER[name].model }),
+      model: (name === provider && model) || PROVIDER[name].model,
+      chat: async (req) => {
+        const used = (name === provider && model) || PROVIDER[name].model;
+        const res = await (deps.chat?.[name] ?? PROVIDER[name].chat)({ ...req, key: settings[`${name}Key`], model: used });
+        panel(() => { // the header names who answered last; tokens add up over the run
+          Object.assign(shown, clean({ provider: PROVIDER[name].label, model: used }));
+          shown.tokens.input += res?.usage?.inputTokens ?? 0;
+          shown.tokens.output += res?.usage?.outputTokens ?? 0;
+        });
+        return res;
+      },
     }));
+    shown = startRun(clean({ id, goal: goalText, provider: providers[0].label, model: providers[0].model }));
 
     // The goal is for the tab that is active now; every page action of this run goes to it.
     const tab = await pickTarget('point.state', chromeApi);

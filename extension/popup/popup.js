@@ -173,6 +173,13 @@ $('removeAccess').addEventListener('click', async () => {
 refreshAccess();
 $('voiceSettings').addEventListener('click', () => { chrome.runtime.openOptionsPage(); });
 
+// sidePanel.open() must run straight from the click (user gesture), so the window id is fetched up front.
+let windowId;
+chrome.windows.getCurrent().then((w) => { windowId = w.id; }).catch(() => {});
+$('agentPanel').addEventListener('click', () => {
+  chrome.sidePanel.open({ windowId }).then(() => window.close(), () => { $('agentPanel').textContent = 'Could not open the panel'; });
+});
+
 // The SW can be stopped while the popup is open: reconnect the 'popup' port and ask for the status again.
 let reconnects = 0;
 function connectPort() {

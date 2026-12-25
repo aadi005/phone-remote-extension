@@ -49,6 +49,13 @@ it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_I
 The phone's **Point** tab moves a highlight ring over the page's clickable items with arrow buttons; **OK** clicks
 the highlighted one. It needs access to the site, like the other controls.
 
+## Agent panel
+
+In the popup, **Open agent panel** opens Chrome's side panel. It shows each run of the Point agent live: the model's
+text, every tool call with its full arguments, every result, confirm prompts (with Confirm and Cancel) and the final
+reply. **Copy run as Markdown** copies the whole run for the logs, with API keys and URL queries and hashes removed.
+The last 5 runs are kept in memory only. The `sidePanel` permission is for this panel.
+
 ## Voice commands (AI)
 
 Open the **Voice** tab on the phone and speak or type a command such as "go back 30 seconds and turn it down a

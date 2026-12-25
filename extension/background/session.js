@@ -4,6 +4,7 @@ import * as host from './offscreen-host.js';
 import { route } from './router.js';
 import { handleVoice } from './voice.js';
 import { handleAgent, stopAgent, stopAllAgents } from './agent.js'; // static: its tabs.onRemoved listener registers at SW top level
+import { connectPanel } from './panel.js';
 import { resolveConfig, isUnpacked } from '../config.js';
 import * as S from './session-state.js';
 import { clampState } from '../shared/protocol.js';
@@ -20,6 +21,11 @@ const askPhone = (question, { id, n, signal }) => new Promise((resolve) => {
   const mine = (confirming = { id, n, resolve });
   signal.addEventListener('abort', () => { if (confirming === mine) confirming = null; }, { once: true });
 });
+
+// From the phone or the side panel: the first answer for the waiting step wins.
+function answerConfirm(m) {
+  if (confirming && confirming.id === m.id && confirming.n === m.n) { confirming.resolve(m.ok === true); confirming = null; }
+}
 
 const store = () => chrome.storage.session;
 
@@ -156,6 +162,11 @@ export function onPort(port) {
     offscreenPort = port;
     port.onDisconnect.addListener(() => { if (offscreenPort === port) offscreenPort = null; });
     port.onMessage.addListener((m) => { handleOffscreen(port, m).catch(() => {}); });
+  } else if (port.name === 'agent-panel') {
+    // Full page data and confirm answers: only our own side panel page, never a content script or another page.
+    if (port.sender?.id !== chrome.runtime.id || port.sender.url !== chrome.runtime.getURL('sidepanel/sidepanel.html')) return;
+    connectPanel(port);
+    port.onMessage.addListener((m) => { if (m?.kind === 'agent-confirm') answerConfirm(m); });
   }
 }
 
@@ -196,7 +207,7 @@ async function handleOffscreen(port, m) {
       stopAgent(m.id);
       return;
     case 'agent-confirm':
-      if (confirming && confirming.id === m.id && confirming.n === m.n) { confirming.resolve(m.ok === true); confirming = null; }
+      answerConfirm(m);
       return;
     default: // 'heartbeat': receiving it already reset the SW idle timer
   }
