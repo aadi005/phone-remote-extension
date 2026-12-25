@@ -177,7 +177,10 @@ $('voiceSettings').addEventListener('click', () => { chrome.runtime.openOptionsP
 let windowId;
 chrome.windows.getCurrent().then((w) => { windowId = w.id; }).catch(() => {});
 $('agentPanel').addEventListener('click', () => {
-  chrome.sidePanel.open({ windowId }).then(() => window.close(), () => { $('agentPanel').textContent = 'Could not open the panel'; });
+  const failed = () => { $('agentPanel').textContent = 'Could not open the panel'; };
+  // Window id not fetched yet: the active tab's id, if refreshAccess has it, opens the same panel.
+  const target = windowId === undefined ? { tabId: activeTab?.id } : { windowId };
+  try { chrome.sidePanel.open(target).then(() => window.close(), failed); } catch { failed(); }
 });
 
 // The SW can be stopped while the popup is open: reconnect the 'popup' port and ask for the status again.

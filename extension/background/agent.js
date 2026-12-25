@@ -1,7 +1,7 @@
 // Point agent goals from the phone (docs/AGENT.md §6): settings, tab, tools and per-tab memory around agent/loop.js.
 // One run at a time. Keys never go into posted messages; provider error text is never posted.
 import { route as realRoute } from './router.js';
-import { startRun, addStep, endRun } from './panel.js';
+import { startRun, addStep, endRun, confirmed } from './panel.js';
 import { pickTarget } from './targets.js';
 import { isRestricted, hasAccess } from './permissions.js';
 import { overloaded } from './voice.js';
@@ -73,7 +73,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
         return res;
       },
     }));
-    shown = startRun(clean({ id, goal: goalText, provider: providers[0].label, model: providers[0].model }));
+    try { shown = startRun(clean({ id, goal: goalText, provider: providers[0].label, model: providers[0].model })); } catch { /* panel only */ }
 
     // The goal is for the tab that is active now; every page action of this run goes to it.
     const tab = await pickTarget('point.state', chromeApi);
@@ -97,7 +97,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       ctx.confirm = (question) => new Promise((resolve) => {
         const n = run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
         if (!(n < MAX_AGENT_STEPS)) return resolve(false); // offscreen drops this step: the phone cannot see it
-        const answer = (yes) => { timers.clearTimeout(timer); run.signal.removeEventListener('abort', no); resolve(yes === true && !run.signal.aborted); };
+        const answer = (yes) => { panel(() => confirmed(shown, n)); timers.clearTimeout(timer); run.signal.removeEventListener('abort', no); resolve(yes === true && !run.signal.aborted); };
         const no = () => answer(false);
         const timer = timers.setTimeout(no, CONFIRM_TIMEOUT_MS);
         run.signal.addEventListener('abort', no);

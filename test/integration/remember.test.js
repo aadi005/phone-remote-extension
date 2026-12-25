@@ -200,7 +200,7 @@ function fakeChrome() {
   return c;
 }
 const fakePort = (name) => {
-  const p = { name, sent: [], msgL: [], onMessage: { addListener: (f) => p.msgL.push(f) }, onDisconnect: { addListener() {} }, postMessage: (m) => p.sent.push(m) };
+  const p = { name, sender: { id: 'abc', url: 'offscreen/offscreen.html' }, sent: [], msgL: [], onMessage: { addListener: (f) => p.msgL.push(f) }, onDisconnect: { addListener() {} }, postMessage: (m) => p.sent.push(m) };
   p.emit = async (m) => { p.msgL.forEach((f) => f(m)); for (let i = 0; i < 30; i++) await new Promise((r) => setImmediate(r)); };
   return p;
 };

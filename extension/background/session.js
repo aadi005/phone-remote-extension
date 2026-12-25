@@ -154,20 +154,20 @@ export async function recover() {
 
 // ---- port handlers (registered synchronously in sw.js) ----
 export function onPort(port) {
-  if (port.name === 'popup') {
+  // Each port is only for its own extension page, never a content script or another page.
+  const from = (p) => port.sender?.id === chrome.runtime.id && port.sender.url === chrome.runtime.getURL(p);
+  if (port.name === 'popup' && from('popup/popup.html')) {
     popupPorts.add(port);
     port.onDisconnect.addListener(() => popupPorts.delete(port));
     status().then((s) => port.postMessage({ kind: 'status', status: s })).catch(() => {});
-  } else if (port.name === 'offscreen') {
+  } else if (port.name === 'offscreen' && from(host.OFFSCREEN_URL)) {
     offscreenPort = port;
     port.onDisconnect.addListener(() => { if (offscreenPort === port) offscreenPort = null; });
     port.onMessage.addListener((m) => { handleOffscreen(port, m).catch(() => {}); });
-  } else if (port.name === 'agent-panel') {
-    // Full page data and confirm answers: only our own side panel page, never a content script or another page.
-    if (port.sender?.id !== chrome.runtime.id || port.sender.url !== chrome.runtime.getURL('sidepanel/sidepanel.html')) return;
+  } else if (port.name === 'agent-panel' && from('sidepanel/sidepanel.html')) {
     connectPanel(port);
     port.onMessage.addListener((m) => { if (m?.kind === 'agent-confirm') answerConfirm(m); });
-  }
+  } else port.disconnect();
 }
 
 async function handleOffscreen(port, m) {

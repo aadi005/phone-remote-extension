@@ -6,15 +6,17 @@ import { MAX_AGENT_STEPS } from '../shared/protocol.js';
 // The confirm step waiting for an answer: only the newest step of a live run. 64 and up is declined by the SW.
 export function pendingConfirm(run) {
   const step = run.done ? null : run.steps.at(-1);
-  return step?.kind === 'confirm' && step.n < MAX_AGENT_STEPS ? step : null;
+  return step?.kind === 'confirm' && step.n < MAX_AGENT_STEPS && step.n !== run.answered ? step : null;
 }
 export const confirmMessage = (run, step, ok) => ({ kind: 'agent-confirm', id: run.id, n: step.n, ok: ok === true });
 
 export const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
 
-// Keys are removed and every URL loses its query and hash, in every string of the run (values and object names).
+// Keys, emails and long numbers are removed and every URL loses its query and hash, in every string of the run (values
+// and object names).
 function cleaner(keys) {
-  const text = (s) => scrub(keys.filter(Boolean).reduce(redact, String(s)), Infinity);
+  const text = (s) => scrub(keys.filter(Boolean).reduce(redact, String(s)), Infinity)
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]').replace(/\b\d{6,}\b/g, '[number]');
   const deep = (v) => {
     if (typeof v === 'string') return text(v);
     if (Array.isArray(v)) return v.map(deep);
@@ -31,11 +33,14 @@ function fence(body, lang = 'text') {
 }
 const json = (v) => fence(JSON.stringify(v ?? {}, null, 2), 'json');
 
+// A tool name comes from the model: inside a heading it gets no newline or backtick, and a length cap.
+const heading = (tool) => String(tool).replace(/[\r\n`]/g, '').slice(0, 60);
+
 function section(s) {
   if (s.kind === 'model') return ['Model', s.text ? fence(s.text) : '(no text)'];
-  if (s.kind === 'call') return [`Tool call: ${s.tool}`, s.args === undefined ? fence(s.text ?? '') : json(s.args)];
-  if (s.kind === 'result') return [`Result${s.tool ? `: ${s.tool}` : ''}`, json(s.result)];
-  if (s.kind === 'confirm') return [`Confirm asked: ${s.tool}`, json(s.args)];
+  if (s.kind === 'call') return [`Tool call: ${heading(s.tool)}`, s.args === undefined ? fence(s.text ?? '') : json(s.args)];
+  if (s.kind === 'result') return [`Result${s.tool ? `: ${heading(s.tool)}` : ''}`, json(s.result)];
+  if (s.kind === 'confirm') return [`Confirm asked: ${heading(s.tool)}`, json(s.args)];
   return [s.kind === 'final' ? 'Final reply' : 'Error', fence(s.text ?? '')];
 }
 

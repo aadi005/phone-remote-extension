@@ -25,6 +25,11 @@ export function addStep(run, step) {
   run.steps.push(step);
   broadcast({ kind: 'step', key: run.key, step });
 }
+// Confirm step n got its answer (phone, panel, timeout or stop): the panel drops its buttons.
+export function confirmed(run, n) {
+  run.answered = n;
+  broadcast({ kind: 'confirmed', key: run.key, n });
+}
 export function endRun(run, end) {
   Object.assign(run, end, { done: true, ms: Date.now() - run.startedAt });
   broadcast({ kind: 'run', run });

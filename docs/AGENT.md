@@ -42,6 +42,7 @@ side panel.
 - **Reasoning chain:** phone step cards (text cut to 300 chars, DataChannel limit 4 KB); laptop side panel with
   full JSON and "Copy run as Markdown" (used for the logs).
 - **Logs:** `logs/agent-runs/NN-site-goal.md`, from the side panel, recorded in a logged-out profile.
+  The log contains page titles and item labels: record in a logged-out profile and read it before committing.
 - **Demo sites:** YouTube, Wikipedia, GitHub, Amazon (shows the buy-confirm guard; nothing is bought).
 
 ## 2. Files
