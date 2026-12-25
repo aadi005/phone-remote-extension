@@ -7,7 +7,7 @@ import { patternCovers } from './permissions.js';
 import { isTabAction, routeTabAction } from './tabctl.js';
 import { trustedRoute, trustedClick, wire as wireTrusted } from './trusted-input.js';
 
-export const CONTENT_FILES = ['content/core.js', 'content/media-generic.js', 'content/scroll.js', 'content/keyboard.js'];
+export const CONTENT_FILES = ['content/core.js', 'content/media-generic.js', 'content/scroll.js', 'content/keyboard.js', 'content/point.js'];
 try { wireTrusted(); } catch { /* no chrome.debugger (Store build) */ }
 const KEY = 'mediaFrames'; // storage.session: {[tabId]: frameId}
 const AKEY = 'mediaAmbient'; // storage.session: {[tabId]: true} when that tab's media frame only has a muted loop

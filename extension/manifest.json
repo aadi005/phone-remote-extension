@@ -36,7 +36,7 @@
       ],
       "all_frames": true,
       "run_at": "document_idle",
-      "js": ["content/core.js", "content/media-generic.js", "content/scroll.js", "content/keyboard.js"]
+      "js": ["content/core.js", "content/media-generic.js", "content/scroll.js", "content/keyboard.js", "content/point.js"]
     },
     { "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], "all_frames": true, "js": ["content/adapters/youtube.js"] },
     { "matches": ["*://*.netflix.com/*"], "js": ["content/adapters/netflix.js"] },
