@@ -1,0 +1,12 @@
+body { width: auto; }
+.run { margin-bottom: 12px; padding: 10px; background: var(--card); border-radius: 10px; }
+.run h2 { font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+.run button { margin-top: 8px; }
+.step { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.step[data-kind="error"] { color: var(--err); }
+.step[data-kind="final"] { color: var(--ok); }
+.label { font-weight: 600; }
+.body { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.body { margin: 4px 0 0; font: 11px/1.4 ui-monospace, Menlo, monospace; max-height: 260px; overflow: auto; color: var(--fg); }
+.confirm { display: flex; gap: 8px; }
+.confirm button { flex: 1; }

@@ -24,7 +24,8 @@ function fakeChrome() {
   return c;
 }
 const fakePort = (name) => {
-  const p = { name, sent: [], msgL: [], discL: [], onMessage: { addListener: (f) => p.msgL.push(f) }, onDisconnect: { addListener: (f) => p.discL.push(f) }, postMessage: (m) => p.sent.push(m) };
+  const PAGE = { popup: 'popup/popup.html', offscreen: 'offscreen/offscreen.html' };
+  const p = { name, sender: { id: 'abc', url: `chrome-extension://abc/${PAGE[name]}` }, sent: [], msgL: [], discL: [], onMessage: { addListener: (f) => p.msgL.push(f) }, onDisconnect: { addListener: (f) => p.discL.push(f) }, postMessage: (m) => p.sent.push(m) };
   p.emit = async (m) => { p.msgL.forEach((f) => f(m)); for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
   return p;
 };
