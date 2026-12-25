@@ -4,3 +4,6 @@
 .gitignore
 .github/pull_request_template.md
 test/voice/last-run.json
+extension/shared/
+phone/shared/
+logs/agent-runs/

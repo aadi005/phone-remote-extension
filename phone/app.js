@@ -1,8 +1,9 @@
 // Phone app shell (PLAN 7). Public API for tab modules (media.js, scroll.js, keyboard.js):
 //   sendCmd(action, args) -> Promise<{ok, error?, info?}>   (3 s timeout; never rejects; toasts errors)
 //   sendVoice(text, onDelta) -> Promise<{ok, reply?, ran?, error?}>   (45 s timeout; never rejects; no toasts, the Voice tab shows errors)
+//   sendAgent(text, {onStep}), agentStop(id), agentConfirm(id, n, ok)  (docs/AGENT.md)
 //   onState(fn) -> unsubscribe                              (fn also gets the latest state immediately)
-//   registerTab({id, label, icon, mount(el)})               (mount runs once, the first time the tab is shown)
+//   registerTab({id, label, icon, mount(el), enter?, leave?}) (mount runs once; enter/leave: user switches tab)
 //   onConnection(fn), isConnected()
 //   haptic(ms), toast(text, kind)
 import { resolveConfig } from './config.js';
@@ -46,18 +47,23 @@ const ERROR_TEXT = {
   rate_limited: 'Too fast. Slow down a little.',
   not_skippable_yet: 'The ad cannot be skipped yet.',
   needs_trusted: 'YouTube ignored the tap. On the laptop: extension popup \u2192 Advanced \u2192 turn on trusted input, then try again.',
+  unknown_action: 'This command needs a newer extension — reload it in chrome://extensions',
   timeout: 'The laptop did not answer.',
   not_connected: 'Not connected.',
   disconnected: 'Connection lost.',
 };
 
 // Friendly text for a failed ack; not_skippable_yet carries the countdown seconds in info.
-export function errorText(ack) {
+export function errorText(ack, action) {
   if (ack?.error === 'not_skippable_yet') return /^\d+$/.test(ack.info ?? '') ? `Ad can be skipped in ${ack.info}s` : ERROR_TEXT.not_skippable_yet;
   if (ack?.error === 'unsupported' && ack.info === 'no_ad') return 'No ad is playing.';
   if (ack?.error === 'unsupported' && ack.info === 'not_skipped') return "The ad did not skip. Try again.";
   if (ack?.error === 'unsupported' && ack.info === 'click_ignored') return 'The site ignored the tap. Use the laptop to click it.';
   if (ack?.error === 'unsupported' && ack.info === 'ad_showing') return "Can't seek during an ad.";
+  if (ack?.error === 'unsupported' && (ack.info === 'no_selection' || ack.info === 'stale_id')) return 'Press an arrow to select something first.';
+  if (ack?.error === 'unsupported' && ack.info === 'covered') return 'That item is hidden behind a popup or drawer.';
+  if (ack?.error === 'unsupported' && ack.info === 'no_items') return 'Nothing clickable found on this page.';
+  if (ack?.error === 'unsupported' && ack.info === 'no_history') return `Nothing to go ${action === 'nav.forward' ? 'forward' : 'back'} to.`;
   return ERROR_TEXT[ack?.error] ?? `Failed: ${ack?.error ?? 'unknown error'}`;
 }
 
@@ -87,11 +93,11 @@ const connListeners = new Set();
 export function onConnection(fn) { connListeners.add(fn); return () => connListeners.delete(fn); }
 export const isConnected = () => connected;
 
-export async function sendCmd(action, args = {}) {
+export async function sendCmd(action, args = {}, quiet) { // quiet: one error code not to toast
   if (!session) return { ok: false, error: 'not_connected' };
   const ack = await session.sendCmd(action, args);
   // scroll.by streams many small commands; a rate-limit reply is expected under load and must not spam toasts.
-  if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack), 'error'); }
+  if (!ack?.ok) { if (ack?.error !== quiet && !(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
   else if (ack.info === 'trusted_click') haptic([12, 40, 12]);
   return ack;
 }
@@ -100,6 +106,13 @@ export async function sendVoice(text, onDelta) {
   if (!session) return { ok: false, error: 'disconnected' };
   return session.sendVoice(text, onDelta);
 }
+
+// Not async: the returned promise carries .id, which agentStop and agentConfirm need.
+export function sendAgent(text, opts) {
+  return session ? session.sendAgent(text, opts) : Promise.resolve({ ok: false, error: 'disconnected' });
+}
+export const agentStop = (id) => session?.agentStop(id) ?? false;
+export const agentConfirm = (id, n, ok) => session?.agentConfirm(id, n, ok) ?? false;
 
 export function registerTab(tab) {
   if (tabs.some((t) => t.id === tab.id)) return;
@@ -130,7 +143,14 @@ function renderTabs() {
     const icon = document.createElement('span'); icon.className = 'tab-icon'; icon.textContent = t.icon ?? '';
     const label = document.createElement('span'); label.textContent = t.label;
     b.append(icon, label);
-    b.addEventListener('click', () => { haptic(8); showTab(t.id); });
+    b.addEventListener('click', () => {
+      haptic(8);
+      const from = activeTab;
+      showTab(t.id);
+      if (from === t.id) return; // enter/leave: only on the user's own switch, never on a reconnect re-render
+      tabs.find((x) => x.id === from)?.leave?.();
+      t.enter?.();
+    });
     bar.append(b);
     const p = document.createElement('section');
     p.id = `panel-${t.id}`; p.className = 'panel'; p.hidden = true;

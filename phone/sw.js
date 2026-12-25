@@ -6,13 +6,14 @@
 //    Navigations to /index.html are served the cached '/' offline. Redirected responses are never stored.
 //  - URL fragments never reach a service worker, and responses are keyed by pathname only: requests that carry a
 //    query string are not cached at all, so nothing pairing-related can end up in the cache.
-const VERSION = 'v7';
+const VERSION = 'v12';
 const CACHE = `pr-shell-${VERSION}`;
 const SHELL = [
   '/', '/styles.css', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png',
   '/app.js', '/config.js', '/dc-auth.js', '/media-view.js', '/media.js', '/keyboard.js', '/scroll.js', '/tabs.js', '/tabs-view.js',
+  '/point.js', '/point-logic.js', '/agent-view.js',
   '/placeholders.js', '/pairing-store.js', '/retry.js', '/rtc.js', '/screens.js', '/sdp-mac.js', '/session.js', '/signaling.js',
-  '/textdiff.js', '/voice.js', '/voice-logic.js', '/remember.js', '/wakelock.js', '/shared/devices.js', '/shared/pairing.js', '/shared/protocol.js', '/shared/signal.js',
+  '/textdiff.js', '/mic.js', '/voice.js', '/voice-logic.js', '/remember.js', '/wakelock.js', '/shared/devices.js', '/shared/pairing.js', '/shared/protocol.js', '/shared/signal.js',
 ];
 
 // Returns the cache key (a path) for a request we may cache, or null for everything else.

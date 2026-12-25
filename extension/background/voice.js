@@ -13,7 +13,7 @@ import { redact } from '../llm/http.js';
 
 export const VOICE_TIMEOUT_MS = 30_000; // Gemini was seen taking 125 s under load
 // retry/fallback only for these; the status words are case-sensitive so a 404 "model unavailable" is final
-const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(e);
+export const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(e);
 const DEFAULT_MODEL = { gemini: GEMINI_DEFAULT_MODEL, openrouter: OPENROUTER_DEFAULT_MODEL };
 const LABEL = { gemini: 'Gemini', openrouter: 'DeepSeek' };
 const KIND_TO_ERROR = { input: 'bad_text', provider: 'provider_error', invalid: 'invalid_output', aborted: 'timeout' };
@@ -87,7 +87,7 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     const ran = [];
     for (const c of res.commands) { // same path as a phone 'cmd'; stop at the first failure
       const r = await route({ action: c.action, args: c.args });
-      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, ...(ERRORS.includes(r.error) ? { error: r.error } : {}) });
+      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, ...(ERRORS.includes(r.error) ? { error: r.error } : {}), ...(r.info === 'no_history' && { info: r.info }) });
       if (!r.ok) break;
     }
     if (via) note('fallback', `${name} overloaded (${primaryErr}); answered by ${via}`);

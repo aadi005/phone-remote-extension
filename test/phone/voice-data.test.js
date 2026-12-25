@@ -226,3 +226,51 @@ test('shouldRetryLang: only language-not-supported, only when not already en-US'
   assert.equal(shouldRetryLang('network', 'fr-FR'), false);
   assert.equal(shouldRetryLang(undefined, 'fr-FR'), false);
 });
+
+const agentId = (h) => h.sent.filter((m) => m.type === 'agent').at(-1).id;
+
+test('sendAgent: steps reach the matching run, result resolves once, one at a time, voice stays free', async () => {
+  const h = await ready();
+  const got = [];
+  const p = h.session.sendAgent('  buy it  ', { onStep: (s) => { got.push(s); throw new Error('ui bug'); } });
+  const id = agentId(h);
+  assert.equal(p.id, id);
+  assert.deepEqual(h.sent.at(-1).payload, { text: 'buy it' });
+  assert.deepEqual(await h.session.sendAgent('two'), { ok: false, error: 'busy' });
+  h.session.sendVoice('pause');
+  assert.equal(h.sent.at(-1).type, 'voice');
+  h.recv('ack', { ok: true }, id); // an ack must not resolve a run
+  h.recv('agent-step', { n: 1, kind: 'confirm', text: 'Confirm?' }, 'other');
+  h.recv('agent-step', { n: 1, kind: 'confirm', text: 'Confirm?' }, id);
+  assert.equal(h.session.agentConfirm(id, 1, 'yes'), true);
+  assert.deepEqual([h.sent.at(-1).type, h.sent.at(-1).id, h.sent.at(-1).payload], ['agent-confirm', id, { n: 1, ok: false }]);
+  assert.equal(h.session.agentStop(id), true);
+  assert.deepEqual([h.sent.at(-1).type, h.sent.at(-1).id], ['agent-stop', id]);
+  h.recv('agent-result', { ok: true, reply: 'Done.', steps: 2 }, id);
+  h.recv('agent-step', { n: 2, kind: 'final', text: 'late' }, id);
+  assert.deepEqual(await p, { ok: true, steps: 2, reply: 'Done.' });
+  assert.deepEqual(got, [{ n: 1, kind: 'confirm', text: 'Confirm?' }]);
+});
+
+test('sendAgent: bad text, 200 s timeout, failed send and disconnect', async () => {
+  const h = await ready();
+  for (const t of ['', '  ', null, 'x'.repeat(MAX_VOICE_CHARS + 1)]) assert.deepEqual(await h.session.sendAgent(t), { ok: false, error: 'bad_text' });
+  const slow = h.session.sendAgent('go');
+  let done = false;
+  slow.then(() => { done = true; });
+  // the laptop's pings keep the link alive while the run is silent
+  for (let i = 0; i < 18; i++) { h.advance(11_000); h.recv('pong', {}); }
+  await settle();
+  assert.equal(done, false);
+  h.advance(2000);
+  assert.deepEqual(await slow, { ok: false, error: 'timeout' });
+  h.sendOk = false;
+  assert.deepEqual(await h.session.sendAgent('go'), { ok: false, error: 'disconnected' });
+  assert.equal(h.session.agentStop('1'), false);
+  h.sendOk = true;
+  const cut = h.session.sendAgent('go');
+  h.session.end();
+  assert.deepEqual(await cut, { ok: false, error: 'disconnected' });
+  assert.deepEqual(await h.session.sendAgent('go'), { ok: false, error: 'disconnected' });
+  assert.equal(h.session.agentConfirm('1', 1, true), false);
+});

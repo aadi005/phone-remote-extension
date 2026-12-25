@@ -95,3 +95,27 @@ test('summarizeTabs keeps long titles when they fit, and shortens before droppin
   assert.equal(s.tabs.length, 30, 'all 30 tabs kept by shortening titles');
   assert.ok(s.tabs[0].title.length < 100);
 });
+
+test('nav.*: SW only, on the active or given tab; no history and restricted pages are clean errors', async () => {
+  _resetForTests();
+  const api = (url = 'https://a.test/') => {
+    const c = fake([{ id: 1, index: 0, active: false, url }, { id: 2, index: 1, active: true, url }]);
+    const nav = (name) => async (id) => { c.calls.push([name, id]); };
+    Object.assign(c.tabs, { get: async (id) => ({ id, url, status: 'complete' }), goBack: nav('goBack'), goForward: nav('goForward'), reload: nav('reload') });
+    return c;
+  };
+  const c = api();
+  for (const action of ['nav.back', 'nav.forward', 'nav.reload']) assert.deepEqual(await route({ action, args: {} }, c), { ok: true });
+  assert.deepEqual(await route({ action: 'nav.reload', args: {}, tabId: 1 }, c), { ok: true });
+  assert.deepEqual(c.calls, [['goBack', 2], ['goForward', 2], ['reload', 2], ['reload', 1]]);
+  c.tabs.goForward = async () => { throw new Error('Cannot find a next page in history.'); };
+  assert.deepEqual(await route({ action: 'nav.forward', args: {} }, c), { ok: false, error: 'unsupported', info: 'no_history' });
+  c.tabs.goBack = async () => { throw new Error('No tab with id: 2.'); };
+  assert.deepEqual(await route({ action: 'nav.back', args: {} }, c), { ok: false, error: 'unsupported' });
+  const r = api('chrome://settings');
+  assert.deepEqual(await route({ action: 'nav.reload', args: {} }, r), { ok: false, error: 'restricted_page' });
+  assert.equal(r.calls.length, 0);
+  // back/forward need no page access: Forward still works after Back lands on the New Tab page
+  for (const action of ['nav.back', 'nav.forward']) assert.deepEqual(await route({ action, args: {} }, r), { ok: true });
+  assert.deepEqual(r.calls, [['goBack', 2], ['goForward', 2]]);
+});

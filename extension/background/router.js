@@ -6,8 +6,9 @@ import {
 import { patternCovers } from './permissions.js';
 import { isTabAction, routeTabAction } from './tabctl.js';
 import { trustedRoute, trustedClick, wire as wireTrusted } from './trusted-input.js';
+import { pointClick } from './point.js';
 
-export const CONTENT_FILES = ['content/core.js', 'content/media-generic.js', 'content/scroll.js', 'content/keyboard.js'];
+export const CONTENT_FILES = ['content/core.js', 'content/media-generic.js', 'content/scroll.js', 'content/keyboard.js', 'content/point.js'];
 try { wireTrusted(); } catch { /* no chrome.debugger (Store build) */ }
 const KEY = 'mediaFrames'; // storage.session: {[tabId]: frameId}
 const AKEY = 'mediaAmbient'; // storage.session: {[tabId]: true} when that tab's media frame only has a muted loop
@@ -170,10 +171,12 @@ async function deliverPicked(tabId, action, args, api) {
 }
 
 // Send to the tab honouring the frame strategy. Returns {res} | {err:'no_receiver'|'no_reply'}.
-async function deliver(tabId, action, args, api) {
+async function deliver(tab, action, args, api) {
+  const tabId = tab.id;
   const msg = { pr: 'cmd', action, args };
   const strategy = frameStrategy(action);
   try {
+    if (action === 'point.click') return { res: await pointClick(tab, api) };
     if (strategy === 'all') return { res: await send(api, tabId, undefined, msg) };
     if (strategy === 'top') return { res: await send(api, tabId, 0, msg) };
     const chosen = await getMediaFrame(tabId, api);
@@ -212,10 +215,11 @@ async function retryTrusted(tab, action, point, api) {
   return c;
 }
 
-export async function route({ action, args }, chromeApi = globalThis.chrome) {
+// tabId (optional): act on that tab instead of picking one (the Point agent stays on the tab its goal started in).
+export async function route({ action, args, tabId }, chromeApi = globalThis.chrome) {
   try {
-    if (isTabAction(action)) return await routeTabAction({ action, args }, chromeApi); // T18: SW-only, no content script
-    const tab = await pickTarget(action, chromeApi);
+    if (isTabAction(action)) return await routeTabAction({ action, args, tabId }, chromeApi); // T18: SW-only, no content script
+    const tab = tabId === undefined ? await pickTarget(action, chromeApi) : await chromeApi.tabs.get(tabId).catch(() => null);
     if (!tab || tab.id == null) return { ok: false, error: 'no_media' };
     if (isRestrictedUrl(tab.url)) return { ok: false, error: 'restricted_page' };
     const strategy = frameStrategy(action);
@@ -225,11 +229,11 @@ export async function route({ action, args }, chromeApi = globalThis.chrome) {
     if (trusted.res) return trusted.res;
     const addInfo = (r) => (trusted.info && r.ok && r.info === undefined ? { ...r, info: trusted.info } : r);
 
-    let r = await deliver(tab.id, action, args, chromeApi);
+    let r = await deliver(tab, action, args, chromeApi);
     if (r.err === 'no_receiver') { // content script missing: inject if the extension has access, then retry once
       const bad = await ensureInjected(tab.id, chromeApi, tab.url);
       if (bad) return { ok: false, error: bad };
-      r = await deliver(tab.id, action, args, chromeApi);
+      r = await deliver(tab, action, args, chromeApi);
     }
     if (r.err === 'no_reply' && strategy === 'all') r = await deliverPicked(tab.id, action, args, chromeApi);
     if (r.err) {

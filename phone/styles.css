@@ -161,3 +161,31 @@ p { margin: .5rem 0; color: var(--muted); }
 .vbad, .verr { color: var(--bad); }
 .vlog { font-size: 11px; opacity: .7; word-break: break-word; }
 .vtext:disabled, .btn:disabled { opacity: .5; }
+
+/* Point tab */
+.pnav { display: flex; gap: 12px; margin-bottom: 8px; }
+.pnav .btn { width: var(--tap); margin: 0; padding: 0; border-radius: 50%; background: var(--panel); color: var(--muted); font-size: 1.6rem; }
+.pnote { min-height: 2.9em; overflow-wrap: anywhere; }
+.pdpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 88px; gap: 8px; max-width: 320px; margin: 0 auto 16px; }
+.pdpad .btn { margin: 0; padding: 0; font-size: 1.4rem; }
+.pup { grid-area: 1 / 2; }
+.pleft { grid-area: 2 / 1; }
+.pok { grid-area: 2 / 2; }
+.pright { grid-area: 2 / 3; }
+.pdown { grid-area: 3 / 2; }
+
+/* Point agent */
+.vtext + .vmic { margin-top: 0; }
+.aact { position: sticky; top: -16px; z-index: 1; background: var(--bg); padding-top: 4px; }
+.astop { background: var(--bad); color: #000; }
+.acards { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.acard { background: var(--panel); border-radius: 12px; padding: 8px 12px; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.amodel { color: var(--muted); }
+.acall { font-family: ui-monospace, monospace; font-size: .8rem; }
+.afinal { background: #1d4a38; font-size: 1rem; }
+.aerror { background: #5a2430; }
+.asheet { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .6); padding-bottom: calc(var(--tap) + var(--sab)); }
+.abox { width: 100%; max-height: 80%; overflow-y: auto; background: var(--panel2); border-radius: 20px 20px 0 0; padding: 16px; }
+.aask { color: var(--text); overflow-wrap: anywhere; }
+.abox .btn:not(.primary) { background: var(--panel); }
+.abox .btn.alink { background: none; color: var(--bad); min-height: 44px; margin: 0; text-decoration: underline; }

@@ -60,7 +60,7 @@ SW: run each valid command through the router, in order, like a phone 'cmd'
 New DataChannel message types in `shared/protocol.js`: `voice` (phone to laptop, `text` 1 to 500 chars),
 `voice-delta` and `voice-result` (laptop to phone). One voice request at a time per session; a new one while
 busy is refused. A failed command gives `voice-result` `ok:false` with no top-level `error`; the phone reads
-the failure from `ran` (`{action, ok, error?}`). A provider HTTP 429 maps to `provider_error`; `rate_limited` means
+the failure from `ran` (`{action, ok, error?, info?}`; `info` is only `no_history`). A provider HTTP 429 maps to `provider_error`; `rate_limited` means
 the local limit. Rate limit: the existing per-message limiter plus at most 10 voice requests per minute.
 
 ## Benchmark

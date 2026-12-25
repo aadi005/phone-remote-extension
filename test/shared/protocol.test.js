@@ -13,8 +13,8 @@ test('exports and constants', () => {
   assert.equal(PROTOCOL_VERSION, 1);
   assert.equal(MAX_MSG_BYTES, 4096);
   assert.deepEqual([...RATE_STEPS], [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]);
-  assert.equal(ERRORS.length, 10);
-  assert.equal(Object.keys(ACTIONS).length, 28);
+  assert.equal(ERRORS.length, 11);
+  assert.equal(Object.keys(ACTIONS).length, 35);
 });
 
 test('encode/decode round trips for every type', () => {
@@ -196,4 +196,54 @@ test('worst-case voice-result fits MAX_MSG_BYTES', () => {
   const ran = Array(5).fill({ action: 'media.rateSet', ok: false, error: 'not_skippable_yet' });
   assert.doesNotThrow(() => encode('voice-result', { ok: false, reply: '\u0001'.repeat(200), ran, error: 'invalid_output' }, 'i'.repeat(64)));
   assert.doesNotThrow(() => encode('voice-delta', { text: '\u0001'.repeat(400), attempt: 2 }, 'i'.repeat(64)));
+});
+
+test('point D-pad actions: args validated, extras stripped', () => {
+  for (const a of ['point.show', 'point.click', 'point.clear']) assert.deepEqual(cmd(a, { id: 'c1' }).msg.payload, { action: a, args: {} });
+  for (const dir of ['up', 'down', 'left', 'right']) assert.deepEqual(cmd('point.move', { dir, x: 1 }).msg.payload.args, { dir });
+  for (const args of [{}, { dir: 'UP' }, { dir: 1 }, { dir: null }, { dir: ['up'] }, { dir: 'toString' }]) {
+    assert.deepEqual(cmd('point.move', args), { ok: false, error: 'bad_args' }, JSON.stringify(args));
+  }
+});
+
+test('agent-only point actions are rejected from the phone', () => {
+  for (const a of ['point.scan', 'point.select', 'point.type', 'point.locate', 'point.state']) {
+    assert.deepEqual(cmd(a, { id: 'c1', text: 'x' }), { ok: false, error: 'unknown_action' }, a);
+  }
+});
+
+test('agent messages: limits, enums, ids and extras (docs/AGENT.md 3.1)', async () => {
+  const P = await import('../../shared/protocol.js');
+  const M = P.MAX_AGENT_STEPS;
+  const { TOOLS } = await import('../../extension/agent/tools.js');
+  assert.deepEqual([...P.AGENT_TOOLS].sort(), TOOLS.map((t) => t.name).sort());
+  const dec = (type, payload, id = 'r1') => P.decode(P.encode(type, payload, id));
+  const step = (o) => dec('agent-step', { n: 1, kind: 'call', text: '', ...o });
+  const res = (o) => dec('agent-result', { ok: true, steps: 0, ...o });
+  assert.deepEqual(dec('agent', { text: '  go  ', x: 1 }).msg.payload, { text: 'go' });
+  assert.equal(dec('agent', { text: 'x'.repeat(500) }).ok, true);
+  assert.deepEqual(dec('agent-stop', { x: 1 }).msg.payload, {});
+  assert.deepEqual(dec('agent-confirm', { n: M, ok: false, x: 1 }).msg.payload, { n: M, ok: false });
+  assert.deepEqual(step({ n: M, text: 'x'.repeat(300), tool: 'type_text', ok: true, args: {} }).msg.payload, { n: M, kind: 'call', text: 'x'.repeat(300), tool: 'type_text', ok: true });
+  for (const kind of P.AGENT_STEP_KINDS) assert.equal(step({ kind }).ok, true);
+  assert.deepEqual(res({ steps: M, reply: 'x'.repeat(300), x: 1 }).msg.payload, { ok: true, steps: M, reply: 'x'.repeat(300) });
+  for (const error of P.AGENT_ERRORS) assert.equal(res({ ok: false, error }).ok, true);
+  const bad = [
+    dec('agent', { text: '   ' }), dec('agent', { text: 'x'.repeat(501) }), dec('agent', { text: 5 }),
+    ...[{ n: 1, ok: 'yes' }, { ok: true }, { n: 0, ok: true }, { n: M + 1, ok: true }, { n: 1.5, ok: true }, { n: '1', ok: true }].map((p) => dec('agent-confirm', p)),
+    step({ n: 0 }), step({ n: M + 1 }), step({ n: 1.5 }), step({ kind: 'nope' }),
+    step({ text: 'x'.repeat(301) }), step({ text: undefined }), step({ tool: 'rm_rf' }), step({ ok: 1 }),
+    res({ ok: 'y' }), res({ steps: M + 1 }), res({ steps: -1 }), res({ steps: undefined }), res({ reply: 'x'.repeat(301) }), res({ error: 'nope' }),
+  ];
+  for (const [i, d] of bad.entries()) assert.equal(d.ok, false, `case ${i}`);
+  for (const type of ['agent', 'agent-stop', 'agent-confirm', 'agent-step', 'agent-result']) {
+    assert.equal(P.decode(P.encode(type, { text: 'a', ok: true, n: 1, kind: 'final', steps: 1 })).ok, false, `${type} without id`);
+  }
+});
+
+test('nav.* take no args; unknown_action is an ack error', () => {
+  for (const action of ['nav.back', 'nav.forward', 'nav.reload']) {
+    assert.deepEqual(decode(encode('cmd', { action, args: { x: 1 } }, '1')).msg.payload, { action, args: {} });
+  }
+  assert.equal(decode(encode('ack', { ok: false, error: 'unknown_action' }, '1')).ok, true);
 });

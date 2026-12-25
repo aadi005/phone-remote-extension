@@ -3,6 +3,8 @@
 import * as host from './offscreen-host.js';
 import { route } from './router.js';
 import { handleVoice } from './voice.js';
+import { handleAgent, stopAgent, stopAllAgents } from './agent.js'; // static: its tabs.onRemoved listener registers at SW top level
+import { connectPanel } from './panel.js';
 import { resolveConfig, isUnpacked } from '../config.js';
 import * as S from './session-state.js';
 import { clampState } from '../shared/protocol.js';
@@ -13,6 +15,17 @@ const KEY = 'session';
 let offscreenPort = null;
 const popupPorts = new Set();
 let queue = Promise.resolve(); // serialises read-modify-write on the record
+let confirming = null; // {id, n, resolve}: the agent run and confirm step waiting for the phone's yes/no
+// The loop already posted the confirm step; agent.js treats no answer within 30 s as no.
+const askPhone = (question, { id, n, signal }) => new Promise((resolve) => {
+  const mine = (confirming = { id, n, resolve });
+  signal.addEventListener('abort', () => { if (confirming === mine) confirming = null; }, { once: true });
+});
+
+// From the phone or the side panel: the first answer for the waiting step wins.
+function answerConfirm(m) {
+  if (confirming && confirming.id === m.id && confirming.n === m.n) { confirming.resolve(m.ok === true); confirming = null; }
+}
 
 const store = () => chrome.storage.session;
 
@@ -91,6 +104,7 @@ export async function resume() {
 export async function newQr() {
   const { rec } = await mutate((cur) => (cur ? { rec: S.regenerate() } : { rec: null }));
   if (!rec) return { ok: false, error: 'no_session' };
+  stopAllAgents(); // the phone that asked is cut off
   await host.ensure();
   await sendInit(rec); // if the doc is still starting, its hello triggers the init instead
   return { ok: true, status: await status(rec) };
@@ -117,6 +131,7 @@ async function rememberCurrent(port, label) {
 }
 
 export async function end() {
+  stopAllAgents(); // no more page actions for an ended session
   try { offscreenPort?.postMessage({ kind: 'end' }); } catch { /* port already gone */ }
   await mutate(() => ({ rec: null }));
   await host.close();
@@ -139,15 +154,20 @@ export async function recover() {
 
 // ---- port handlers (registered synchronously in sw.js) ----
 export function onPort(port) {
-  if (port.name === 'popup') {
+  // Each port is only for its own extension page, never a content script or another page.
+  const from = (p) => port.sender?.id === chrome.runtime.id && port.sender.url === chrome.runtime.getURL(p);
+  if (port.name === 'popup' && from('popup/popup.html')) {
     popupPorts.add(port);
     port.onDisconnect.addListener(() => popupPorts.delete(port));
     status().then((s) => port.postMessage({ kind: 'status', status: s })).catch(() => {});
-  } else if (port.name === 'offscreen') {
+  } else if (port.name === 'offscreen' && from(host.OFFSCREEN_URL)) {
     offscreenPort = port;
     port.onDisconnect.addListener(() => { if (offscreenPort === port) offscreenPort = null; });
     port.onMessage.addListener((m) => { handleOffscreen(port, m).catch(() => {}); });
-  }
+  } else if (port.name === 'agent-panel' && from('sidepanel/sidepanel.html')) {
+    connectPanel(port);
+    port.onMessage.addListener((m) => { if (m?.kind === 'agent-confirm') answerConfirm(m); });
+  } else port.disconnect();
 }
 
 async function handleOffscreen(port, m) {
@@ -160,6 +180,7 @@ async function handleOffscreen(port, m) {
       return;
     }
     case 'phase': {
+      if (m.phase !== 'connected') stopAllAgents(); // nobody left to answer or to read the result
       const { rec } = await mutate((cur) => ({ rec: S.applyPhase(cur, m.phase, m.detail, Date.now(), m.room ?? null) ?? cur }));
       if (rec?.phase === 'dormant') await host.close();
       if (rec?.phase === 'connected' && rec.deviceId) await mutateDevices((list) => touchDevice(list, rec.deviceId));
@@ -178,6 +199,15 @@ async function handleOffscreen(port, m) {
     }
     case 'voice': // handleVoice never throws
       await handleVoice(port, { id: m.id, text: m.text });
+      return;
+    case 'agent': // handleAgent never throws
+      await handleAgent(port, { id: m.id, text: m.text }, { confirm: askPhone });
+      return;
+    case 'agent-stop':
+      stopAgent(m.id);
+      return;
+    case 'agent-confirm':
+      answerConfirm(m);
       return;
     default: // 'heartbeat': receiving it already reset the SW idle timer
   }

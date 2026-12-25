@@ -57,7 +57,7 @@
   PR.ERRORS = Object.freeze([
     'restricted_page', 'needs_permission', 'no_media', 'no_focused_field',
     'autoplay_blocked', 'unsupported', 'main_unavailable', 'rate_limited', 'not_skippable_yet',
-    'needs_trusted',
+    'needs_trusted', 'unknown_action',
   ]);
   PR.isTop = (() => { try { return g.top === g.self; } catch { return false; } })();
 

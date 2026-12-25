@@ -66,7 +66,7 @@ const LABELS = Object.freeze({
   'media.rateSet': 'Set speed', 'media.skipAd': 'Skip ad', 'media.next': 'Next', 'media.prev': 'Previous',
   'media.fullscreen': 'Fullscreen', 'scroll.stop': 'Stop scroll', 'scroll.page': 'Scroll page', 'key.text': 'Type text',
   'key.special': 'Press key', 'tab.next': 'Next tab', 'tab.prev': 'Previous tab', 'tab.activate': 'Switch tab', 'zoom.in': 'Zoom in', 'zoom.out': 'Zoom out',
-  'zoom.reset': 'Reset zoom', 'zoom.set': 'Set zoom',
+  'zoom.reset': 'Reset zoom', 'zoom.set': 'Set zoom', 'nav.back': 'Back', 'nav.forward': 'Forward', 'nav.reload': 'Reload',
 });
 
 // Short human label for an action name; unknown names come back unchanged.
@@ -85,6 +85,7 @@ const CMD_ERROR_TEXT = Object.freeze({
   rate_limited: 'too many commands, slow down',
   not_skippable_yet: 'the ad cannot be skipped yet',
   needs_trusted: 'the page needs a real tap on the laptop',
+  unknown_action: 'reload the extension on the laptop',
 });
 
 // Error line for a voice result, or null when it succeeded. Total: any input gives a line.
@@ -94,6 +95,7 @@ export function resultError(res) {
   const ran = Array.isArray(res?.ran) ? res.ran : [];
   const bad = ran.find((r) => r?.ok === false);
   if (bad) {
+    if (bad.info === 'no_history') return `Nothing to go ${bad.action === 'nav.forward' ? 'forward' : 'back'} to.`;
     const why = Object.hasOwn(CMD_ERROR_TEXT, bad.error) ? CMD_ERROR_TEXT[bad.error] : 'it failed';
     return `${actionLabel(bad.action)}: ${why}.`;
   }
