@@ -142,3 +142,98 @@ test('voice port message reaches handleVoice: no saved key -> no_key result with
   await off.emit({ kind: 'voice', id: 'v9', text: 'pause' });
   assert.deepEqual(off.sent.find((m) => m.kind === 'voice-result'), { kind: 'voice-result', ok: false, reply: '', ran: [], error: 'no_key', id: 'v9' });
 });
+
+// Real agent.js, tools, router and Gemini client behind session.js: only chrome and fetch are fake.
+test('agent port messages: confirm round trip, stop, agentLastError redacted, kept off the port and cleared', async () => {
+  const KEY = 'zzplantedvaluezz1';
+  await chrome.storage.local.set({ voice: { provider: 'gemini', geminiKey: KEY } });
+  const tab = { id: 1, url: 'https://example.com/', title: 'Shop', active: true, status: 'complete' };
+  const actions = [];
+  chrome.tabs = {
+    query: async () => [tab], get: async () => tab,
+    sendMessage: async (_id, m) => { actions.push(m.action); return { ok: true, info: { selected: { id: 'c1', role: 'button', label: 'Buy now' }, items: [] } }; },
+  };
+  chrome.permissions = { contains: async () => true };
+  const replies = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    const r = replies.shift();
+    if (typeof r === 'string') throw new Error(r);
+    return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ finishReason: 'STOP', content: { parts: [r] } }] }), json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [r] } }] }) };
+  };
+  try {
+    const off = fakePort('offscreen'); session.onPort(off);
+    const click = { functionCall: { name: 'click_selected', args: {} } };
+    const results = () => off.sent.filter((m) => m.kind === 'agent-result');
+    const confirms = () => off.sent.filter((m) => m.step?.kind === 'confirm');
+    const until = async (fn) => { for (let i = 0; i < 300 && !fn(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(fn()); };
+
+    replies.push(`bad ${KEY} https://api.test/x?q=hidden`);
+    await off.emit({ kind: 'agent', id: 'a1', text: 'buy it' });
+    await until(() => results().length === 1);
+    assert.equal(results()[0].error, 'provider_error');
+    const { at, error, message } = chrome._sess.agentLastError;
+    assert.ok(at > 0);
+    assert.equal(error, 'provider_error');
+    assert.match(message, /bad \[redacted\] https:\/\/api\.test\/x$/);
+    assert.doesNotMatch(JSON.stringify(off.sent), /zzplanted|api\.test/);
+
+    replies.push(click, { text: 'Clicked.' });
+    await off.emit({ kind: 'agent', id: 'a2', text: 'click it' });
+    await until(() => confirms().length === 1);
+    const { n } = confirms()[0].step;
+    await off.emit({ kind: 'agent-confirm', id: 'other', n, ok: true });
+    assert.ok(!actions.includes('point.click'));
+    await off.emit({ kind: 'agent-confirm', id: 'a2', n, ok: true });
+    await until(() => results().length === 2);
+    assert.ok(actions.includes('point.click'));
+    assert.equal(results()[1].ok, true);
+    assert.equal(chrome._sess.agentLastError, undefined);
+
+    actions.length = 0;
+    replies.push(click, { text: 'Not clicked.' });
+    await off.emit({ kind: 'agent', id: 'a3', text: 'click it' });
+    await until(() => confirms().length === 2);
+    await off.emit({ kind: 'agent-confirm', id: 'a3', n: confirms()[1].step.n, ok: false });
+    await until(() => results().length === 3);
+    assert.ok(!actions.includes('point.click'));
+
+    for (const [id, stop] of [['a4', () => off.emit({ kind: 'agent-stop', id: 'a4' })],
+      ['a5', () => off.emit({ kind: 'phase', phase: 'waiting' })], ['a6', () => session.end()]]) {
+      const n = confirms().length, done = results().length;
+      replies.push(click);
+      await off.emit({ kind: 'agent', id, text: 'click it' });
+      await until(() => confirms().length === n + 1);
+      await stop();
+      await until(() => results().length === done + 1);
+      assert.equal(results().at(-1).error, 'stopped');
+    }
+    assert.ok(!actions.includes('point.click'));
+
+    // A yes counts only for the confirm step it names. Run b1's first confirm times out (shortened), b2's is accepted.
+    const clicks = () => actions.filter((a) => a === 'point.click').length;
+    const realTimeout = globalThis.setTimeout;
+    for (const [id, accepted] of [['b1', 0], ['b2', 1]]) {
+      const seen = confirms().length, done = results().length;
+      actions.length = 0;
+      replies.push(click, click, { text: 'Done.' });
+      // only b1's first confirm timer is shortened; the second one keeps the real 30 s
+      if (!accepted) globalThis.setTimeout = (fn, ms) => { if (ms !== 30_000) return realTimeout(fn, ms); globalThis.setTimeout = realTimeout; return realTimeout(fn, 20); };
+      try {
+        await off.emit({ kind: 'agent', id, text: 'click it' });
+        await until(() => confirms().length === seen + 1);
+        const first = confirms()[seen].step.n;
+        if (accepted) await off.emit({ kind: 'agent-confirm', id, n: first, ok: true });
+        await until(() => confirms().length === seen + 2);
+        const second = confirms()[seen + 1].step.n;
+        for (const n of [first, second + 1, undefined]) await off.emit({ kind: 'agent-confirm', id, n, ok: true });
+        await new Promise((r) => setTimeout(r, 30));
+        assert.equal(clicks(), accepted);
+        assert.equal(results().length, done);
+        await off.emit({ kind: 'agent-confirm', id, n: second, ok: false });
+        await until(() => results().length === done + 1);
+        assert.equal(clicks(), accepted);
+      } finally { globalThis.setTimeout = realTimeout; }
+    }
+  } finally { globalThis.fetch = realFetch; }
+});

@@ -89,6 +89,15 @@ test('confirm: yes clicks, no answer is a no after 30 s, a late yes after Stop d
   assert.ok(!stopped.sent.includes('1 point.click'));
 });
 
+test('confirm: step 64 and up is declined at once, without asking', async () => {
+  const w = world();
+  const asked = [], answers = [];
+  const runTool = async (name, args, ctx) => { for (let i = 0; i < 64; i++) answers.push(await ctx.confirm({ action: 'click', label: 'Buy' })); return { ok: true }; };
+  await w.run([use('list_clickables'), say('ok')], 'go', { runTool, confirm: async (q, { n }) => { asked.push(n); return true; } });
+  assert.deepEqual([asked[0], asked.at(-1), asked.length], [3, 63, 61]); // steps 1 and 2 are the model and call steps
+  assert.deepEqual(answers.slice(60), [true, false, false, false]);
+});
+
 test('background tab: no click or type; a closed tab ends the run; a lost result still posts', async () => {
   const away = world();
   const r = await away.run([() => { away.active = 2; return use('click_selected'); }, say('Switch back.')], 'click it', { confirm: async () => true });
