@@ -318,12 +318,26 @@ test('route point.click: trusted fallbacks (no selection, cannot attach) and a f
   resetTrusted();
   t = trustedChrome(pointPage(), { attach: async () => { throw new Error('Another debugger is attached'); } });
   await route({ action: 'point.click', args: {} }, t.c);
-  assert.deepEqual(actions(t.c), ['point.state', 'point.locate', 'point.click']);
+  assert.deepEqual(actions(t.c), ['point.state', 'point.click']);
 
   resetTrusted();
   t = trustedChrome(pointPage(), { sendCommand: async () => { throw new Error('boom'); } });
   assert.deepEqual(await route({ action: 'point.click', args: {} }, t.c), { ok: false, error: 'unsupported', info: 'click_ignored' });
   assert.deepEqual(actions(t.c), ['point.state', 'point.locate']);
+  resetTrusted();
+});
+
+test('route point.click: attaches before locating; a covered item gets one synthetic click instead', async () => {
+  _resetForTests(); resetTrusted();
+  const order = [];
+  const page = pointPage();
+  const t = trustedChrome(async (id, msg) => {
+    order.push(msg.action);
+    return msg.action === 'point.locate' ? { ok: false, error: 'unsupported', info: 'covered' } : page(id, msg);
+  }, { attach: async () => { order.push('attach'); } });
+  assert.equal((await route({ action: 'point.click', args: {} }, t.c)).info.label, 'synthetic');
+  assert.deepEqual(order, ['point.state', 'attach', 'point.locate', 'point.click']);
+  assert.deepEqual(t.cdp, []);
   resetTrusted();
 });
 

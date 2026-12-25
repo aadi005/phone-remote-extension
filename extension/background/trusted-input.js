@@ -169,6 +169,9 @@ export async function trustedClick(point, tab, api = globalThis.chrome) {
   } catch { return off; }
 }
 
+// Attaches ahead of trustedClick, for a caller that must read coordinates with the infobar already up. -> attached?
+export const prepareClick = async (tab, api = globalThis.chrome) => tab?.id != null && canAttach(tab.url) && ensureAttached(tab.id, api);
+
 // ---- lifecycle listeners (registered once when router.js is imported at SW top level) ----
 let wired = null;
 export function wire(api = globalThis.chrome) {

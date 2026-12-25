@@ -2,15 +2,16 @@
 import { registerTab, sendCmd, haptic } from './app.js';
 import { pointLabel } from './point-logic.js';
 
-let show = () => {};
+let send = async () => {};
 
 registerTab({
   id: 'point', label: 'Point', icon: '✛',
-  show: () => show(),
+  enter: () => send('point.show'),
+  leave: () => send('point.clear'), // no ring left on the laptop page
   mount(root) {
     const note = document.createElement('p');
     note.className = 'msub pnote';
-    const send = async (action, args) => {
+    send = async (action, args) => {
       const ack = await sendCmd(action, args); // failures are toasted by sendCmd
       note.textContent = ack?.ok ? pointLabel(ack.info) : '';
     };
@@ -31,6 +32,5 @@ registerTab({
     row.className = 'mrow';
     row.append(btn('Show', '', 'point.show'), btn('Clear', '', 'point.clear'));
     root.append(note, pad, row);
-    show = () => send('point.show');
   },
 });
