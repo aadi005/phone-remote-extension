@@ -133,7 +133,9 @@ Error strings (exact, built in `tools.js`):
 - **Scan:** TreeWalker over the document and open shadow roots. Candidates: `a[href]`, `button`, visible `input`,
   `select`, `textarea`, `summary`, ARIA roles (button, link, tab, menuitem, option, checkbox, radio, switch,
   searchbox, combobox, textbox), `[contenteditable]`, `[onclick]`, `[tabindex>=0]`. Visible only (area > 0, not
-  hidden, opacity > 0); keep the outermost of nested clickables; at most 400 items.
+  hidden, opacity > 0); keep the outermost of nested clickables, except a wrapper that would hide a text field (or an
+  `onclick`/`tabindex`-only one holding real controls); at most 400 items (nearest the screen). Password inputs can be
+  selected with the D-pad but are left out of `point.scan` and `point.state`.
 - **Labels:** aria-label, innerText, title, img alt, placeholder, name; whitespace collapsed; 80 chars; never values.
 - **Region:** nearest landmark (header/nav → nav, aside → side, footer, main). **Ads:** `[id^=ad-]`,
   `[class*=ad-slot]`, `ytd-ad-slot-renderer`, or a "Sponsored" badge.
