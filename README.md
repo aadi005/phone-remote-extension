@@ -75,7 +75,7 @@ panel. Risky clicks (buy, delete, send, ...) wait for your Confirm. Design: [doc
 | Goal | Site | Tools used, in order | Log |
 | --- | --- | --- | --- |
 | go to the search bar | YouTube | `find_clickable`, `move_selector` | [01](logs/agent-runs/01-youtube-go-to-search-bar.md) |
-| search how to tie a tie and open the 3rd video | YouTube | `type_text`, `list_results`, `click_selected` | [02](logs/agent-runs/02-youtube-search-tie-a-tie.md) |
+| search how to tie a tie and open the 3rd video | YouTube | `find_clickable`, `type_text`, `list_results`, `click_selected` | [02](logs/agent-runs/02-youtube-search-tie-a-tie.md) |
 | search Alan Turing and open the article | Wikipedia | `find_clickable`, `type_text` | [03](logs/agent-runs/03-wikipedia-search-alan-turing.md) |
 | go back | Wikipedia | `navigate` | [04](logs/agent-runs/04-wikipedia-go-back.md) |
 | select the Talk tab | Wikipedia | `find_clickable`, `move_selector` | [05](logs/agent-runs/05-wikipedia-select-talk-tab.md) |

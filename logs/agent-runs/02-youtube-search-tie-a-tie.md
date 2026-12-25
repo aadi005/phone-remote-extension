@@ -11,26 +11,57 @@ search how to tie a tie and open the 3rd video
 
 - Provider: Gemini
 - Model: gemini-3.5-flash-lite
-- Started: 2026-12-25T11:46:54.599Z
-- Total time: 20.7 s
-- Tokens: 5470 in, 206 out
-- Steps: 10
+- Started: 2026-12-25T12:02:09.158Z
+- Total time: 9.0 s
+- Tokens: 6725 in, 209 out
+- Steps: 13
 
 ## 1. Model
 
 (no text)
 
-## 2. Tool call: type_text
+## 2. Tool call: find_clickable
 
 ```json
 {
-  "submit": true,
-  "text": "how to tie a tie",
-  "id": "c2"
+  "role": "textbox",
+  "query": "Search"
 }
 ```
 
-## 3. Result: type_text
+## 3. Result: find_clickable
+
+```json
+{
+  "ok": true,
+  "matches": [
+    {
+      "id": "c2",
+      "role": "combobox",
+      "label": "search_query",
+      "region": "nav",
+      "in_view": true,
+      "score": 150
+    }
+  ]
+}
+```
+
+## 4. Model
+
+(no text)
+
+## 5. Tool call: type_text
+
+```json
+{
+  "text": "how to tie a tie",
+  "id": "c2",
+  "submit": true
+}
+```
+
+## 6. Result: type_text
 
 ```json
 {
@@ -48,11 +79,11 @@ search how to tie a tie and open the 3rd video
 }
 ```
 
-## 4. Model
+## 7. Model
 
 (no text)
 
-## 5. Tool call: list_results
+## 8. Tool call: list_results
 
 ```json
 {
@@ -61,7 +92,7 @@ search how to tie a tie and open the 3rd video
 }
 ```
 
-## 6. Result: list_results
+## 9. Result: list_results
 
 ```json
 {
@@ -74,47 +105,47 @@ search how to tie a tie and open the 3rd video
     },
     {
       "n": 2,
-      "id": "c24",
+      "id": "c23",
       "label": "How to tie a tie EASY WAY (Slowly & Mirrored) Windsor knot 3 minutes, 33 seconds"
     },
     {
       "n": 3,
-      "id": "c29",
+      "id": "c27",
       "label": "How to Tie a Tie"
     },
     {
       "n": 4,
-      "id": "c32",
+      "id": "c30",
       "label": "How to TIE A TIE under 10 seconds!"
     },
     {
       "n": 5,
-      "id": "c35",
+      "id": "c33",
       "label": "How to tie a tie - the easiest way (school boy tie). But don’t let the name fool"
     }
   ]
 }
 ```
 
-## 7. Model
+## 10. Model
 
 (no text)
 
-## 8. Tool call: click_selected
+## 11. Tool call: click_selected
 
 ```json
 {
-  "id": "c29"
+  "id": "c27"
 }
 ```
 
-## 9. Result: click_selected
+## 12. Result: click_selected
 
 ```json
 {
   "ok": true,
   "clicked": {
-    "id": "c29",
+    "id": "c27",
     "label": "How to Tie a Tie"
   },
   "navigated": true,
@@ -125,8 +156,8 @@ search how to tie a tie and open the 3rd video
 }
 ```
 
-## 10. Final reply
+## 13. Final reply
 
 ```text
-I have searched how to tie a tie and opened the 3rd video.
+I have searched for how to tie a tie and opened the 3rd video.
 ```
