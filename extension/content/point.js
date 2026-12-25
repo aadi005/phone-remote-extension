@@ -181,8 +181,10 @@
     return (list.find((c) => c.el === active) || list.find((c) => onScreen(c.rect) && region(c.el) === 'main')
       || list.find((c) => onScreen(c.rect)) || list[0])?.el;
   }
-  function show() {
-    const el = pickDefault(collect().list);
+  function show() { // a selection still on screen stays: a redraw must not move it
+    let el = byId(selected);
+    const r = el?.getBoundingClientRect();
+    if (!el || !visible(el, r) || !onScreen(r)) el = pickDefault(collect().list);
     if (!el) return fail('no_items');
     select(el);
     return ok(brief(el));

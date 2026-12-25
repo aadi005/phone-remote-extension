@@ -124,6 +124,9 @@ test('command error text is forwarded only when it is a protocol error', async (
     await run(port, { makeProvider: fakeProvider([reply('x', [{ action: 'media.play', args: {} }])]), route: async () => ({ ok: false, error: err }) });
     assert.deepEqual(last(port).ran, [{ action: 'media.play', ok: false, ...want }]);
   }
+  const port = mkPort();
+  await run(port, { makeProvider: fakeProvider([reply('x', [{ action: 'nav.back', args: {} }])]), route: async () => ({ ok: false, error: 'unsupported', info: 'no_history' }) });
+  assert.deepEqual(last(port).ran, [{ action: 'nav.back', ok: false, error: 'unsupported', info: 'no_history' }]);
 });
 
 test('last error is saved to session storage with the key removed', async () => {

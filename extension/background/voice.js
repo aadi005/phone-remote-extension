@@ -87,7 +87,7 @@ export async function handleVoice(port, { id, text } = {}, deps = {}) {
     const ran = [];
     for (const c of res.commands) { // same path as a phone 'cmd'; stop at the first failure
       const r = await route({ action: c.action, args: c.args });
-      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, ...(ERRORS.includes(r.error) ? { error: r.error } : {}) });
+      ran.push(r.ok ? { action: c.action, ok: true } : { action: c.action, ok: false, ...(ERRORS.includes(r.error) ? { error: r.error } : {}), ...(r.info === 'no_history' && { info: r.info }) });
       if (!r.ok) break;
     }
     if (via) note('fallback', `${name} overloaded (${primaryErr}); answered by ${via}`);

@@ -115,4 +115,7 @@ test('nav.*: SW only, on the active or given tab; no history and restricted page
   const r = api('chrome://settings');
   assert.deepEqual(await route({ action: 'nav.reload', args: {} }, r), { ok: false, error: 'restricted_page' });
   assert.equal(r.calls.length, 0);
+  // back/forward need no page access: Forward still works after Back lands on the New Tab page
+  for (const action of ['nav.back', 'nav.forward']) assert.deepEqual(await route({ action, args: {} }, r), { ok: true });
+  assert.deepEqual(r.calls, [['goBack', 2], ['goForward', 2]]);
 });

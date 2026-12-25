@@ -1,6 +1,7 @@
 // Phone app shell (PLAN 7). Public API for tab modules (media.js, scroll.js, keyboard.js):
 //   sendCmd(action, args) -> Promise<{ok, error?, info?}>   (3 s timeout; never rejects; toasts errors)
 //   sendVoice(text, onDelta) -> Promise<{ok, reply?, ran?, error?}>   (45 s timeout; never rejects; no toasts, the Voice tab shows errors)
+//   sendAgent(text, {onStep}), agentStop(id), agentConfirm(id, n, ok)  (docs/AGENT.md)
 //   onState(fn) -> unsubscribe                              (fn also gets the latest state immediately)
 //   registerTab({id, label, icon, mount(el), enter?, leave?}) (mount runs once; enter/leave: user switches tab)
 //   onConnection(fn), isConnected()
@@ -91,11 +92,11 @@ const connListeners = new Set();
 export function onConnection(fn) { connListeners.add(fn); return () => connListeners.delete(fn); }
 export const isConnected = () => connected;
 
-export async function sendCmd(action, args = {}) {
+export async function sendCmd(action, args = {}, quiet) { // quiet: one error code not to toast
   if (!session) return { ok: false, error: 'not_connected' };
   const ack = await session.sendCmd(action, args);
   // scroll.by streams many small commands; a rate-limit reply is expected under load and must not spam toasts.
-  if (!ack?.ok) { if (!(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
+  if (!ack?.ok) { if (ack?.error !== quiet && !(action === 'scroll.by' && ack?.error === 'rate_limited')) toast(errorText(ack, action), 'error'); }
   else if (ack.info === 'trusted_click') haptic([12, 40, 12]);
   return ack;
 }
@@ -104,6 +105,13 @@ export async function sendVoice(text, onDelta) {
   if (!session) return { ok: false, error: 'disconnected' };
   return session.sendVoice(text, onDelta);
 }
+
+// Not async: the returned promise carries .id, which agentStop and agentConfirm need.
+export function sendAgent(text, opts) {
+  return session ? session.sendAgent(text, opts) : Promise.resolve({ ok: false, error: 'disconnected' });
+}
+export const agentStop = (id) => session?.agentStop(id) ?? false;
+export const agentConfirm = (id, n, ok) => session?.agentConfirm(id, n, ok) ?? false;
 
 export function registerTab(tab) {
   if (tabs.some((t) => t.id === tab.id)) return;
