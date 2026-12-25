@@ -166,6 +166,10 @@ Error strings (exact, built in `tools.js`):
   calls → final; for each call (max 3): validate, run, emit call + result, append the tool turn. Three invalid
   calls in a row end the run with `invalid_output` (the error goes back to the model as the tool result: the
   session-2 "retry with the error" rule).
+- A call with no name (malformed) is not echoed back: the turn is dropped, a user message says so, and it counts
+  as invalid. After the 20th tool call the rest get a "skipped" result and the model can still reply.
+- `handleAgent` posts `{kind:'agent-step', id, step}` (full step) and `{kind:'agent-result', id, …}`; P6 cuts them
+  to the DataChannel shape. It acts only on the tab that was active when the goal arrived (`route({…, tabId})`).
 - **Fallback** (Voice's `overloaded()`): on 429/503/overload wait 1.5 s and retry once; then switch to the other
   provider for the rest of the run if its key is saved; the reply starts with "(via DeepSeek)"/"(via Gemini)".
 - **Goal message:** `Goal`, `Page: <title> (<host><path>)`, `Selected: c17 link "…" | none`, `Earlier on this tab:

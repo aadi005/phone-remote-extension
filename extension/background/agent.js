@@ -1,0 +1,93 @@
+// Point agent goals from the phone (docs/AGENT.md §6): settings, tab, tools and per-tab memory around agent/loop.js.
+// One run at a time. Keys never go into posted messages; provider error text is never posted.
+import { route as realRoute } from './router.js';
+import { pickTarget } from './targets.js';
+import { isRestricted, hasAccess } from './permissions.js';
+import { overloaded } from './voice.js';
+import { runAgent } from '../agent/loop.js';
+import { SYSTEM_PROMPT, goalMessage } from '../agent/prompt.js';
+import { TOOLS, validateCall, runTool as realRunTool, scrub } from '../agent/tools.js';
+import { pagePath } from '../agent/match.js';
+import { chat as geminiChat, GEMINI_DEFAULT_MODEL } from '../llm/gemini.js';
+import { chat as openrouterChat, OPENROUTER_DEFAULT_MODEL } from '../llm/openrouter.js';
+import { redact } from '../llm/http.js';
+import { cleanVoiceSettings } from '../options/settings.js';
+
+export const CONFIRM_TIMEOUT_MS = 30_000;
+const PROVIDER = {
+  gemini: { label: 'Gemini', chat: geminiChat, model: GEMINI_DEFAULT_MODEL },
+  openrouter: { label: 'DeepSeek', chat: openrouterChat, model: OPENROUTER_DEFAULT_MODEL },
+};
+const memory = new Map(); // tabId -> last 3 [{goal, reply}]
+let current = null; // {id, stop: AbortController} of the run in progress
+
+export const forgetAgentTab = (tabId) => memory.delete(tabId);
+globalThis.chrome?.tabs?.onRemoved?.addListener(forgetAgentTab);
+export function stopAgent(id) { if (current && current.id === id) current.stop.abort(); }
+
+// Posts {kind:'agent-step', id, step} per step, then one {kind:'agent-result', id, ok, reply, steps, error?}.
+// confirm({label, action}, {id, signal}) -> Promise<boolean> is the human's answer (wired to the phone later).
+// deps (tests): {chromeApi, route, runTool, chat: {gemini, openrouter}, confirm, timers, settle}
+export async function handleAgent(port, { id, text } = {}, deps = {}) {
+  const { chromeApi = globalThis.chrome, route = realRoute, runTool = realRunTool, confirm = async () => false, timers = globalThis } = deps;
+  let keys = [];
+  const clean = (value) => (value === undefined ? value : JSON.parse(keys.reduce(redact, JSON.stringify(value))));
+  const post = (m) => { try { port.postMessage({ ...clean(m), id }); } catch { /* offscreen gone */ } };
+  const done = ({ ok = false, reply = '', steps = 0, error }) => post({ kind: 'agent-result', ok, reply: reply.slice(0, 300), steps, ...(error && { error }) });
+  const goalText = typeof text === 'string' ? text.trim() : '';
+  if (!goalText || goalText.length > 500) return done({ error: 'bad_text' });
+  if (current) return done({ error: 'busy' });
+  const stop = new AbortController();
+  current = { id, stop };
+  try {
+    const saved = cleanVoiceSettings((await chromeApi.storage.local.get('voice')).voice);
+    const settings = saved.ok ? saved.value : {};
+    const { provider, model } = settings;
+    if (!settings[`${provider}Key`]) return done({ error: 'no_key' });
+    keys = [settings.geminiKey, settings.openrouterKey].filter(Boolean);
+    // The saved model belongs to the chosen provider; the fallback uses its own default.
+    const providers = [provider, provider === 'gemini' ? 'openrouter' : 'gemini'].filter((name) => settings[`${name}Key`]).map((name) => ({
+      label: PROVIDER[name].label,
+      chat: (req) => (deps.chat?.[name] ?? PROVIDER[name].chat)({ ...req, key: settings[`${name}Key`], model: (name === provider && model) || PROVIDER[name].model }),
+    }));
+
+    // The goal is for the tab that is active now; every page action of this run goes to it.
+    const tab = await pickTarget('point.state', chromeApi);
+    if (!tab || tab.id == null || tab.incognito || isRestricted(tab.url)) return done({ error: 'restricted_page' });
+    if (!(await hasAccess(tab, chromeApi))) return done({ error: 'needs_permission' });
+    const tabId = tab.id;
+
+    let signal = stop.signal; // the run's signal once a tool runs: covers Stop, timeout and the end of the run
+    const send = async (cmd) => (signal.aborted ? { ok: false, error: 'unsupported' } : route({ ...cmd, tabId }, chromeApi));
+    const ctx = { route: send, tabs: chromeApi.tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
+
+    const execute = (name, args, run) => {
+      signal = run.signal;
+      ctx.confirm = (question) => new Promise((resolve) => {
+        run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
+        const answer = (yes) => { timers.clearTimeout(timer); run.signal.removeEventListener('abort', no); resolve(yes === true && !run.signal.aborted); };
+        const no = () => answer(false);
+        const timer = timers.setTimeout(no, CONFIRM_TIMEOUT_MS);
+        run.signal.addEventListener('abort', no);
+        Promise.resolve().then(() => confirm(question, { id, signal: run.signal })).then(answer, no);
+      });
+      return runTool(name, args, ctx);
+    };
+
+    const goal = async () => {
+      const state = await send({ action: 'point.state', args: {} });
+      const item = state?.ok ? state.info?.selected : null;
+      return goalMessage({ goal: goalText, page: { title: scrub(tab.title), path: pagePath(tab.url) },
+        selected: item && { id: item.id, role: item.role, label: scrub(item.label) }, earlier: memory.get(tabId) });
+    };
+
+    const result = await runAgent({ providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
+      signal: stop.signal, timers, onStep: (step) => post({ kind: 'agent-step', step }) });
+    memory.set(tabId, [...(memory.get(tabId) ?? []), clean({ goal: goalText, reply: scrub(result.reply || `failed: ${result.error}`, 200) })].slice(-3));
+    done(result);
+  } catch {
+    done({ error: 'provider_error' }); // e.g. storage or tabs failed
+  } finally {
+    current = null;
+  }
+}

@@ -64,7 +64,7 @@ class ToolError extends Error {}
 const stop = (message) => { throw new ToolError(message); };
 
 // Page text that may reach the model: URLs inside it lose their query and hash, then it is cut.
-const scrub = (s, n = 80) => cut(String(s ?? '').replace(/((?:https?:\/\/|www\.|[^\s?#/]*\/)[^\s?#]*)[?#]\S*/gi, '$1'), n);
+export const scrub = (s, n = 80) => cut(String(s ?? '').replace(/((?:https?:\/\/|www\.|[^\s?#/]*\/)[^\s?#]*)[?#]\S*/gi, '$1'), n);
 const quoted = (s) => scrub(s).replaceAll('"', "'"); // a label must not close the quotes around it
 const view = (it) => ({ id: it.id, role: it.role, label: scrub(it.label), region: it.region, in_view: !!it.inView });
 const short = ({ id, label }) => ({ id, label: scrub(label) });
