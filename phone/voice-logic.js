@@ -95,6 +95,7 @@ export function resultError(res) {
   const ran = Array.isArray(res?.ran) ? res.ran : [];
   const bad = ran.find((r) => r?.ok === false);
   if (bad) {
+    if (bad.info === 'no_history') return `Nothing to go ${bad.action === 'nav.forward' ? 'forward' : 'back'} to.`;
     const why = Object.hasOwn(CMD_ERROR_TEXT, bad.error) ? CMD_ERROR_TEXT[bad.error] : 'it failed';
     return `${actionLabel(bad.action)}: ${why}.`;
   }

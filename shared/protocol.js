@@ -172,7 +172,8 @@ export function decode(raw) {
         for (const r of p.ran) {
           if (!isPlain(r) || typeof r.action !== 'string' || !Object.hasOwn(ACTIONS, r.action) || typeof r.ok !== 'boolean') return fail('bad_payload');
           if (r.error !== undefined && !ERRORS.includes(r.error)) return fail('bad_payload');
-          ran.push(r.error === undefined ? { action: r.action, ok: r.ok } : { action: r.action, ok: r.ok, error: r.error });
+          if (r.info !== undefined && r.info !== 'no_history') return fail('bad_payload');
+          ran.push({ action: r.action, ok: r.ok, ...(r.error !== undefined && { error: r.error }), ...(r.info !== undefined && { info: r.info }) });
         }
       }
       out.payload = { ok: p.ok };

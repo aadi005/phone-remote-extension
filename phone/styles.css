@@ -173,3 +173,17 @@ p { margin: .5rem 0; color: var(--muted); }
 .pok { grid-area: 2 / 2; }
 .pright { grid-area: 2 / 3; }
 .pdown { grid-area: 3 / 2; }
+
+/* Point agent */
+.vtext + .vmic { margin-top: 0; }
+.astop { background: var(--bad); color: #000; }
+.acards { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.acard { background: var(--panel); border-radius: 12px; padding: 8px 12px; font-size: .9rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.amodel { color: var(--muted); }
+.acall { font-family: ui-monospace, monospace; font-size: .8rem; }
+.afinal { background: #1d4a38; font-size: 1rem; }
+.aerror { background: #5a2430; }
+.asheet { position: fixed; inset: 0; z-index: 5; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .6); }
+.abox { width: 100%; max-height: 80%; overflow-y: auto; background: var(--panel2); border-radius: 20px 20px 0 0; padding: 16px 16px calc(16px + var(--sab)); }
+.aask { color: var(--text); overflow-wrap: anywhere; }
+.abox .btn:not(.primary) { background: var(--panel); }

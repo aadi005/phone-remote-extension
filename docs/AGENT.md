@@ -73,7 +73,7 @@ D-pad actions go through the normal `cmd`/`ack` path and are **not** in `VOICE_A
 - ack `info`: `{id, role, label(≤60)}`, or `{edge:true}` when nothing lies in that direction.
 
 `nav.back`, `nav.forward`, `nav.reload` (no args) are handled in the SW with `chrome.tabs.goBack/goForward/reload`
-on the active tab (no content script; restricted pages refused). No history: `unsupported`, info `no_history`.
+on the active tab (no content script; `reload` is refused on restricted pages, back/forward work there). No history: `unsupported`, info `no_history`.
 The ack waits for the page to load (2 s cap); the Point tab then sends `point.show` again. They are also voice actions.
 A `cmd` with an action the extension does not know is acked `unknown_action` (the phone says to reload the extension).
 
@@ -97,6 +97,7 @@ New message types (id required on all):
 - SW→offscreen: `agent-step` and `agent-result`; offscreen re-encodes and decodes before sending (like
   `relayVoice`), falling back to `{ok:false, error:'provider_error'}`.
 - Offscreen drops non-final steps from n 64 on (final/error are sent as n 64) and cuts step text to 300.
+- The phone's sheet closes after 25 s as a Cancel, so no tap arrives after the extension's timeout.
 - The phone's confirm step is the loop's own; no answer within 30 s is a no, and a confirm numbered 64 or higher is a
   no at once (the phone never sees it). Ending the session, asking for a new QR or the phone disconnecting stops the run.
 - A failed run's cause stays on the laptop: `storage.session.agentLastError = {at, error, message}`, keys and URL

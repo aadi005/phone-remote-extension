@@ -128,3 +128,16 @@ test('one run at a time; keys never appear in posted messages or memory', async 
   const posted = JSON.stringify([leaky.port.msgs, w.seen.at(-1).messages[0]]);
   assert.ok(!posted.includes(PLANTED) && !posted.includes(OTHER) && !posted.includes('401'));
 });
+
+test('nav.* is refused on a background tab', async () => {
+  const w = world();
+  let got;
+  const runTool = async (name, args, ctx) => {
+    w.active = 2;
+    got = await Promise.all(['nav.back', 'nav.forward', 'nav.reload'].map((action) => ctx.route({ action, args: {} })));
+    return { ok: true };
+  };
+  await w.run([use('list_clickables'), say('ok')], 'go back', { runTool });
+  assert.deepEqual(got, Array(3).fill({ ok: false, error: 'background_tab' }));
+  assert.deepEqual(w.sent, ['1 point.state']);
+});

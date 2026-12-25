@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { actionLabel, resultModel, resultError } from '../../phone/voice-logic.js';
+import { encode, decode } from '../../shared/protocol.js';
 import { VOICE_ACTIONS } from '../../extension/llm/schema.js';
 
 test('actionLabel: known actions get a short label, unknown names pass through', () => {
@@ -67,4 +68,14 @@ test('voice.js never writes HTML; CSP line unchanged', () => {
 
 test('nav actions have labels', () => {
   assert.deepEqual(['nav.back', 'nav.forward', 'nav.reload'].map(actionLabel), ['Back', 'Forward', 'Reload']);
+});
+
+test('a failed Back/Forward says there is nothing to go to, through the wire', () => {
+  for (const [action, way] of [['nav.back', 'back'], ['nav.forward', 'forward']]) {
+    const sent = { ok: false, ran: [{ action, ok: false, error: 'unsupported', info: 'no_history' }] };
+    const d = decode(encode('voice-result', sent, '1'));
+    assert.equal(resultError(d.msg.payload), `Nothing to go ${way} to.`);
+  }
+  const bad = { ok: false, ran: [{ action: 'nav.back', ok: false, info: 'x'.repeat(9) }] };
+  assert.equal(decode(encode('voice-result', bad, '1')).ok, false);
 });

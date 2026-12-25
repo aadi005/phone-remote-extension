@@ -1,14 +1,17 @@
-// Phone Point tab: browser back/forward/reload, and a D-pad that moves a highlight ring over the laptop page's clickable items, plus OK to click.
+// Phone Point tab: browser back/forward/reload, a D-pad that moves a highlight ring over the laptop page's clickable items, plus OK
+// to click, and the agent (agent-view.js).
 import { registerTab, sendCmd, haptic } from './app.js';
 import { pointLabel } from './point-logic.js';
+import { mountAgent } from './agent-view.js';
 
 let send = async () => {};
 let shown = false; // no ring redraw once the tab was left
+let agent = null;
 
 registerTab({
   id: 'point', label: 'Point', icon: '✛',
   enter: () => { shown = true; send('point.show'); },
-  leave: () => { shown = false; send('point.clear'); }, // no ring left on the laptop page
+  leave: () => { shown = false; agent?.leave(); send('point.clear'); }, // no ring left on the laptop page
   mount(root) {
     const note = document.createElement('p');
     note.className = 'msub pnote';
@@ -38,5 +41,6 @@ registerTab({
     row.className = 'mrow';
     row.append(btn('Show', '', 'point.show'), btn('Clear', '', 'point.clear'));
     root.append(nav, note, pad, row);
+    agent = mountAgent(root, () => { if (shown) send('point.show'); }); // the ring shows the current selection again
   },
 });

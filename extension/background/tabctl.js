@@ -15,7 +15,8 @@ const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'r
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function navigate(api, action, tab) {
-  if (isRestrictedUrl(tab.url)) return { ok: false, error: 'restricted_page' };
+  // Back/forward need no page access, so they also leave the New Tab page; reload stays refused there.
+  if (action === 'nav.reload' && isRestrictedUrl(tab.url)) return { ok: false, error: 'restricted_page' };
   try {
     await api.tabs[NAV[action]](tab.id);
   } catch (e) { // goBack/goForward reject with "Cannot find a next page in history."

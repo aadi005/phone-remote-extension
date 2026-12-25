@@ -10,8 +10,11 @@ function el(tag, cls, text) {
   return e;
 }
 
+let cancelMic = () => {};
+
 registerTab({
   id: 'voice', label: 'Voice', icon: '🎤',
+  leave: () => cancelMic(), // a live recognizer here would block the Point tab's mic
   mount(root) {
     const vs = createVoiceState();
     const reply = createReply();
@@ -95,6 +98,7 @@ registerTab({
       },
       onCancel: () => { vs.go('idle'); status.textContent = ''; sync(); },
     });
+    cancelMic = () => speech.cancel();
     mic.addEventListener('click', () => {
       haptic();
       if (vs.state !== 'listening') speech.start();
