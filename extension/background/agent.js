@@ -32,7 +32,9 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
   const { chromeApi = globalThis.chrome, route = realRoute, runTool = realRunTool, confirm = async () => false, timers = globalThis } = deps;
   let keys = [];
   const clean = (value) => (value === undefined ? value : JSON.parse(keys.reduce(redact, JSON.stringify(value))));
-  const post = (m) => { try { port.postMessage({ ...clean(m), id }); } catch { /* offscreen gone */ } };
+  const raw = (m) => port.postMessage({ ...m, id });
+  // The phone waits for a result: if one cannot be posted, try a minimal one. A second failure means offscreen is gone.
+  const post = (m) => { try { raw(clean(m)); } catch { try { if (m.kind === 'agent-result') raw({ kind: m.kind, ok: false, steps: 0, error: 'provider_error' }); } catch { /* gone */ } } };
   const done = ({ ok = false, reply = '', steps = 0, error }) => post({ kind: 'agent-result', ok, reply: reply.slice(0, 300), steps, ...(error && { error }) });
   const goalText = typeof text === 'string' ? text.trim() : '';
   if (!goalText || goalText.length > 500) return done({ error: 'bad_text' });
@@ -58,8 +60,15 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const tabId = tab.id;
 
     let signal = stop.signal; // the run's signal once a tool runs: covers Stop, timeout and the end of the run
-    const send = async (cmd) => (signal.aborted ? { ok: false, error: 'unsupported' } : route({ ...cmd, tabId }, chromeApi));
-    const ctx = { route: send, tabs: chromeApi.tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
+    // A closed tab ends the run ('stopped'): no more LLM calls for a page that is gone.
+    const tabs = { get: () => chromeApi.tabs.get(tabId).catch(() => { stop.abort(); return null; }) };
+    const send = async (cmd) => {
+      const now = await tabs.get();
+      if (signal.aborted || !now) return { ok: false, error: 'unsupported' };
+      if ((cmd.action === 'point.click' || cmd.action === 'point.type') && !now.active) return { ok: false, error: 'background_tab' };
+      return route({ ...cmd, tabId }, chromeApi);
+    };
+    const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
 
     const execute = (name, args, run) => {
       signal = run.signal;
@@ -83,7 +92,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
 
     const result = await runAgent({ providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
       signal: stop.signal, timers, onStep: (step) => post({ kind: 'agent-step', step }) });
-    memory.set(tabId, [...(memory.get(tabId) ?? []), clean({ goal: goalText, reply: scrub(result.reply || `failed: ${result.error}`, 200) })].slice(-3));
+    memory.set(tabId, [...(memory.get(tabId) ?? []), { goal: goalText, reply: scrub(keys.reduce(redact, result.reply || `failed: ${result.error}`), 200) }].slice(-3));
     done(result);
   } catch {
     done({ error: 'provider_error' }); // e.g. storage or tabs failed

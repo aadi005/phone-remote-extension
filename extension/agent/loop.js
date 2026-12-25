@@ -1,6 +1,6 @@
 // The Point agent loop (docs/AGENT.md §6). Pure: providers, tools, validator and timers are passed in.
 // History is provider-neutral and sent whole on every chat() call. Never throws: resolves {ok, reply, steps, error?}.
-export const LIMITS = { llmCalls: 12, callsPerTurn: 3, toolCalls: 20, runMs: 90_000, chatMs: 30_000, retryMs: 1500, badStreak: 3, steps: 64 };
+export const LIMITS = { llmCalls: 12, callsPerTurn: 3, toolCalls: 20, runMs: 90_000, chatMs: 30_000, retryMs: 1500, badStreak: 3 };
 const TURN_LIMIT = 'Only 3 tool calls per turn; this one was skipped.';
 const RUN_LIMIT = 'All 20 tool calls of this run are used; this one was skipped. Reply now.';
 const MALFORMED = 'Your last tool call was malformed. Call a listed tool with a JSON object, or reply.';
@@ -22,11 +22,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
   });
 
   let n = 0, over = false;
-  const emit = (step) => {
-    const last = step.kind === 'final' || step.kind === 'error';
-    if (over || (!last && n >= LIMITS.steps - 1)) return; // the protocol allows 64 steps; keep one for the end
-    try { onStep({ n: ++n, ...step }); } catch { /* a listener must not end the run */ }
-  };
+  const emit = (step) => { if (!over) try { onStep({ n: ++n, ...step }); } catch { /* a listener must not end the run */ } };
   const finish = (ok, reply, error) => {
     emit(ok ? { kind: 'final', text: reply } : { kind: 'error', text: error });
     over = true;
@@ -61,28 +57,28 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
       if (!res) return fail('max_steps');
       const { text = '', calls = [], raw } = res;
       if (!calls.length) {
-        const reply = text.trim();
-        return reply ? finish(true, at ? `(via ${providers[at].label}) ${reply}` : reply) : fail('invalid_output');
+        const reply = text.trim(), via = at ? `(via ${providers[at].label}) ` : '';
+        return reply ? finish(true, via + reply) : fail('invalid_output');
       }
       emit({ kind: 'model', text });
       // A nameless call cannot be echoed back to a provider: drop the turn and say so instead.
       if (calls.some((c) => !c.name)) {
         emit({ kind: 'result', result: { ok: false, error: MALFORMED }, text: MALFORMED });
         if (++bad >= LIMITS.badStreak) return fail('invalid_output');
-        history.push({ role: 'user', text: MALFORMED });
+        // The stand-in model turn keeps two user turns (goal or tool results, then this) from touching.
+        history.push({ role: 'assistant', text: '(malformed call)', calls: [] }, { role: 'user', text: MALFORMED });
         continue;
       }
       history.push({ role: 'assistant', text, calls, raw });
       for (const [i, c] of calls.entries()) {
-        const answer = (result) => history.push({ role: 'tool', callId: c.id, name: c.name, result });
-        if (i >= LIMITS.callsPerTurn) { answer({ ok: false, error: TURN_LIMIT }); continue; }
-        if (toolCalls >= LIMITS.toolCalls) { answer({ ok: false, error: RUN_LIMIT }); continue; }
+        const report = (result) => { emit({ kind: 'result', tool: c.name, result, text: result.error ?? JSON.stringify(result) }); history.push({ role: 'tool', callId: c.id, name: c.name, result }); };
+        const skip = i >= LIMITS.callsPerTurn ? TURN_LIMIT : toolCalls >= LIMITS.toolCalls ? RUN_LIMIT : null;
+        if (skip) { report({ ok: false, error: skip }); continue; }
         toolCalls++;
         emit({ kind: 'call', tool: c.name, args: c.args, text: c.argsError ?? JSON.stringify(c.args ?? {}) });
         const invalid = c.argsError ? `Invalid arguments for ${c.name}: ${c.argsError}.` : validate(c.name, c.args);
         const result = invalid ? { ok: false, error: invalid } : await live(() => execute(c.name, c.args, { emit, signal: run.signal }));
-        emit({ kind: 'result', tool: c.name, result, text: result.error ?? JSON.stringify(result) });
-        answer(result);
+        report(result);
         bad = invalid ? bad + 1 : 0;
         if (bad >= LIMITS.badStreak) return fail('invalid_output');
       }
@@ -92,8 +88,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
     if (e?.name === 'TimeoutError') return fail('timeout');
     return fail(overloaded(String(e?.message ?? e)) ? 'rate_limited' : 'provider_error');
   } finally {
-    over = true;
-    timers.clearTimeout(timer);
+    over = true; timers.clearTimeout(timer);
     signal?.removeEventListener('abort', onStop);
     abort('done'); // nothing still running may touch the page after the run
   }

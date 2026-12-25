@@ -64,17 +64,18 @@ test('invalid calls go back as results; three in a row end the run', async () =>
   const nameless = { calls: [{ id: 'y', name: '', argsError: 'malformed' }], raw: [] };
   const q = fake([use('bad', 'bad', 'a'), nameless, say('ok')]);
   assert.equal((await run([q]).done).ok, true);
-  assert.equal(q.seen[2].at(-1).role, 'user');
+  assert.deepEqual(q.seen[2].map((m) => m.role), ['user', 'assistant', 'tool', 'tool', 'tool', 'assistant', 'user']);
   assert.ok(q.seen[2].every((m) => !m.calls?.some((c) => !c.name)));
   assert.equal((await run([fake([nameless])]).done).error, 'invalid_output');
 });
 
-test('limits: 3 calls per turn, 20 per run, 12 LLM calls, 64 steps', async () => {
+test('limits: 3 calls per turn, 20 per run, 12 LLM calls', async () => {
   const p = fake([use('a', 'b', 'c', 'd'), say('ok')]);
   const r = run([p]);
   await r.done;
   assert.deepEqual(r.ran, ['a', 'b', 'c']);
   assert.deepEqual(results(p), ['ok', 'ok', 'ok', 'Only 3 tool calls per turn; this one was skipped.']);
+  assert.equal(r.steps.filter((s) => s.kind === 'result').at(-1).result.error, results(p).at(-1));
   const q = fake([use('a', 'b', 'c')]);
   let executed = 0;
   const s = run([q], { execute: async (name, args, { emit }) => { executed++; emit({ kind: 'confirm' }); return { ok: true }; } });
@@ -83,7 +84,7 @@ test('limits: 3 calls per turn, 20 per run, 12 LLM calls, 64 steps', async () =>
   assert.equal(q.seen.length, 12);
   assert.equal(executed, 20);
   assert.match(results(q).at(-1), /^All 20 tool calls/);
-  assert.equal(out.steps, 64);
+  assert.match(s.steps.filter((x) => x.kind === 'result').at(-1).text, /^All 20 tool calls/);
   assert.equal(s.steps.at(-1).kind, 'error');
 });
 

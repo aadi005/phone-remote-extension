@@ -13,13 +13,12 @@ function world(o = {}) {
   const tabs = { 1: { id: 1, title: 'Shop', url: 'https://shop.test/p?q=hidden', status: 'complete', ...o.tab }, 2: { id: 2, title: 'Other', url: 'https://other.test/' } };
   w.chromeApi = {
     storage: { local: { get: async () => ({ voice: o.voice ?? { provider: 'gemini', geminiKey: PLANTED, openrouterKey: OTHER } }) } },
-    tabs: { query: async () => [tabs[w.active]], get: async (id) => tabs[id] },
+    tabs: { query: async () => [tabs[w.active]], get: async (id) => { if (w.closed) throw new Error('No tab'); return { ...tabs[id], active: id === w.active }; } },
     permissions: { contains: async () => o.access ?? true },
   };
   w.route = async ({ action, tabId }) => {
     w.sent.push(`${tabId} ${action}`);
-    if (action === 'point.state') return { ok: true, info: { selected: w.selected } };
-    return { ok: true, info: { items: [] } };
+    return { ok: true, info: action === 'point.state' ? { selected: w.selected } : { items: [] } };
   };
   w.chat = (turns) => ({ gemini: async (req) => { w.seen.push(req); const t = turns[Math.min(w.seen.length - 1, turns.length - 1)]; return typeof t === 'function' ? t(req) : t; } });
   w.run = async (turns, text = 'buy it', deps = {}) => {
@@ -74,24 +73,36 @@ test('confirm: yes clicks, no answer is a no after 30 s, a late yes after Stop d
   const ok = await yes.run([use('click_selected'), say('Clicked.')], 'click it', { confirm: async () => true });
   assert.ok(yes.sent.includes('1 point.click'));
   assert.ok(ok.steps.some((s) => s.kind === 'confirm' && s.args.action === 'click'));
-
-  const waits = [];
-  const timers = { setTimeout: (fn, ms) => { waits.push(ms); if (ms === CONFIRM_TIMEOUT_MS) queueMicrotask(fn); return ms; }, clearTimeout: () => {} };
+  const waits = [], timers = { setTimeout: (fn, ms) => { waits.push(ms); if (ms === CONFIRM_TIMEOUT_MS) queueMicrotask(fn); return ms; }, clearTimeout: () => {} };
   const silent = world();
   const no = await silent.run([use('click_selected'), say('Not clicked.')], 'click it', { confirm: () => new Promise(() => {}), timers });
   assert.ok(waits.includes(30_000));
   assert.match(no.steps.find((s) => s.kind === 'result').result.error, /declined clicking/);
   assert.ok(!silent.sent.includes('1 point.click'));
-
   const stopped = world();
   let answer;
-  const late = await stopped.run([use('click_selected')], 'click it', {
-    confirm: () => new Promise((r) => { answer = r; stopAgent('other'); queueMicrotask(() => stopAgent('a1')); }),
-  });
+  const confirm = () => new Promise((r) => { answer = r; stopAgent('other'); queueMicrotask(() => stopAgent('a1')); });
+  const late = await stopped.run([use('click_selected')], 'click it', { confirm });
   assert.equal(late.result.error, 'stopped');
   answer(true);
   await new Promise((r) => setImmediate(r));
   assert.ok(!stopped.sent.includes('1 point.click'));
+});
+
+test('background tab: no click or type; a closed tab ends the run; a lost result still posts', async () => {
+  const away = world();
+  const r = await away.run([() => { away.active = 2; return use('click_selected'); }, say('Switch back.')], 'click it', { confirm: async () => true });
+  assert.match(r.steps.find((s) => s.kind === 'result').result.error, /no longer in front/);
+  assert.ok(!away.sent.includes('1 point.click'));
+  for (const tool of ['list_clickables', 'click_selected']) {
+    const gone = world();
+    const end = await gone.run([() => { gone.closed = true; return use(tool); }]);
+    assert.deepEqual([end.result.error, gone.seen.length], ['stopped', 1], tool);
+  }
+  const got = [], w = world();
+  const port = { postMessage: (m) => { if (m.reply) throw new Error('too big'); got.push(m); } };
+  await handleAgent(port, { id: 'a1', text: 'go' }, { chromeApi: w.chromeApi, route: w.route, chat: w.chat([say('ok')]) });
+  assert.deepEqual(got.at(-1), { kind: 'agent-result', id: 'a1', ok: false, steps: 0, error: 'provider_error' });
 });
 
 test('one run at a time; keys never appear in posted messages or memory', async () => {

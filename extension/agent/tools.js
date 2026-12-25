@@ -80,6 +80,7 @@ function unwrap(ctx, r, args = {}) {
   if (r?.info === 'not_field' || r?.error === 'no_focused_field') stop(`${ctx.current} ("${ctx.label}") is not a text field. Call find_clickable with role "textbox" first.`);
   if (r?.info === 'no_items') stop('There are no clickable items on this page.');
   if (r?.error === 'needs_permission' || r?.error === 'no_receiver') stop('No access to this site. Tell the user: on the laptop, click the extension icon and choose "Enable on all sites".');
+  if (r?.error === 'background_tab') stop('The tab is no longer in front; tell the user to switch back to it.');
   if (r?.error === 'restricted_page') stop('This page (browser or Web Store page) cannot be controlled.');
   if (r?.error === 'no_media') stop('There is no active tab to control. Tell the user to open a web page.');
   stop(CHANGED); // no reply: the page went away under the command
