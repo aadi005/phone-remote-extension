@@ -33,8 +33,9 @@ side panel.
   `http://*/*`). Without access the agent returns `needs_permission` and the phone says what to click.
 - **Clicking:** "open/click/play" clicks right away. Risky labels need a human confirm on the phone or in the side
   panel; the model cannot skip it (`click_selected` has no confirm argument). Risky =
-  `/\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i`,
-  or any submit control in a form with a password field. D-pad OK is the user's own intent: no confirm.
+  `/\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i`,
+  or a submit control in a password form (after NFKC, format characters removed). `type_text` with submit also asks
+  when the field is not a search box. D-pad OK is the user's own intent: no confirm.
 - **Untrusted page data:** labels cut to 80 chars; field values and password fields never read or returned;
   `type_text` may only type words from the user's request; incognito and restricted URLs refused; only title and
   path (no query or hash) go to the model.
@@ -47,7 +48,7 @@ side panel.
 
 New:
 - `extension/content/point.js`: scan, ids, ring, D-pad geometry, click, locate, type, state.
-- `extension/agent/match.js` (pure): `rankMatches`, `orderResults`, `isRisky`, `wordsAllowed`, `pagePath`.
+- `extension/agent/match.js` (pure): `rankMatches`, `orderResults`, `isRisky`, `unsaidWord`, `pagePath`.
 - `extension/agent/tools.js`: tool declarations, validators, executors over `route()`, settle, error strings.
 - `extension/agent/loop.js` (pure), `extension/agent/prompt.js`.
 - `extension/background/agent.js`: settings, provider + fallback, abort, confirm wait, per-tab memory, steps.
@@ -105,7 +106,7 @@ in_view}`.
    `role=searchbox|combobox`, `name=q|search_query`, placeholder "search") rank higher when the query says search.
 3. **`list_results`** `{kind?: any|video, limit?: 1..20 (default 10)}` → `{results:[{n, id, label}]}`. Main-region
    links (or `other` with no main landmark), no ads, title links first (in or around a heading, or id/class
-   contains title/heading), de-duplicated by path, sorted top then left. For "the 3rd result".
+   contains title/heading), one per target (path + query; `v` alone on `/watch`), sorted top then left. For "the 3rd result".
 4. **`move_selector`** `{id?: ^c[0-9]{1,5}$, direction?: up|down|left|right}`, exactly one → `{selected, scrolled}`.
 5. **`click_selected`** `{id?}` → `{clicked:{id,label}, navigated, page}`; waits for the page to settle.
 6. **`type_text`** `{text: string 1..200, submit?: boolean, id?}` → `{typed_into, submitted, navigated, page}`.
@@ -123,9 +124,10 @@ Error strings (exact, built in `tools.js`):
 - `c7 ("Home") is not a text field. Call find_clickable with role "textbox" first.`
 - `Refusing to type into a password field.`
 - `type_text may only type words the user said; "foo" is not in the request.`
-- `The user declined clicking "Buy now". Do not retry; tell the user.` (also after 30 s with no answer)
+- `The user declined clicking "Buy now". Do not retry; tell the user.` (also after 30 s with no answer; "declined submitting" for a submit)
 - `No access to this site. Tell the user: on the laptop, click the extension icon and choose "Enable on all sites".`
 - `This page (browser or Web Store page) cannot be controlled.`
+- `There are no clickable items on this page.` / `There is no active tab to control. Tell the user to open a web page.`
 - `The page changed (navigation). Ids from before are gone; call list_clickables again.`
 - `Only 3 tool calls per turn; this one was skipped.`
 
@@ -136,7 +138,7 @@ Error strings (exact, built in `tools.js`):
   searchbox, combobox, textbox), `[contenteditable]`, `[onclick]`, `[tabindex>=0]`. Visible only (area > 0, not
   hidden, opacity > 0); keep the outermost of nested clickables, except a wrapper that would hide a text field (or an
   `onclick`/`tabindex`-only one holding real controls); at most 400 items (nearest the screen). Password inputs can be
-  selected with the D-pad but are left out of `point.scan` and `point.state`. P4 adds a title-link hint.
+  selected with the D-pad but are left out of `point.scan` and `point.state`. `heading` marks title links; `form_risky` marks a field whose form has a risky button.
 - **Labels:** aria-label, innerText, title, img alt, placeholder, name; whitespace collapsed; 80 chars; never values.
 - **Region:** nearest landmark (header/nav → nav, aside → side, footer, main). **Ads:** `[id^=ad-]`,
   `[class*=ad-slot]`, `ytd-ad-slot-renderer`, or a "Sponsored" badge.

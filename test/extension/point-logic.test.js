@@ -239,3 +239,22 @@ test('ring host has its own top z-index, else page headers paint over the ring',
   const src = readFileSync(new URL('../../extension/content/point.js', import.meta.url), 'utf8');
   assert.match(src, /\['position', 'fixed'\], \['z-index', '2147483647'\]\]\) host\.style\.setProperty/);
 });
+
+test('scan flags title links and fields whose Enter presses a risky button', async () => {
+  const field = h('input', {}, [0, 0, 50, 20]), order = h('button', {}, [0, 30, 50, 20], 'Place order');
+  const form = h('form', {}, [0, 0, 100, 60], [field, order]);
+  field.form = form; const titled = h('h3', {}, [0, 100, 100, 20], [h('a', { href: '/a' }, [0, 100, 50, 20], 'Title')]), plain = h('a', { href: '/b' }, [0, 200, 50, 20], 'Plain');
+  const e = env([form, titled, plain]);
+  const by = Object.fromEntries((await e.scan()).items.map((i) => [i.label || 'field', i]));
+  assert.deepEqual([by.field.form_risky, by.Title.heading, by.Plain.heading, by.Plain.form_risky], [true, true, false, false]);
+});
+
+test('click and type refuse an item the D-pad moved away from; hidden characters stay risky', async () => {
+  const a = btn('A', 100), b = btn('B\u200buy', 200), e = env([a, b]);
+  assert.equal((await e.scan()).items[1].risky, true);
+  const id = await e.idOf('A');
+  await e.run('point.select', { id }); await e.run('point.move', { dir: 'down' });
+  for (const action of ['point.click', 'point.type']) assert.equal((await e.run(action, { id, text: 'a' })).info, 'stale_id');
+  assert.equal((await e.run('point.click', { id: 5 })).info, 'bad_id');
+  assert.deepEqual([a.events, b.events], [[], []]);
+});
