@@ -9,6 +9,8 @@ There is no Chrome Web Store release. You load the extension unpacked from this 
 
 **Demo video:** [Phone Remote: control your Chrome tab by voice](https://youtu.be/U1VGstPinVw) (1:43)
 
+**Agent demo video:** [Phone Remote: an LLM agent that controls any website from your phone](https://youtu.be/sOA6eUmSJYs) (2:30)
+
 ## Layout
 
 | Path | What |
@@ -45,6 +47,8 @@ it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_I
 `signaling/wrangler.toml`). The `key` is a public key, not a secret.
 
 ## Agent (Point tab)
+
+Demo: [youtu.be/sOA6eUmSJYs](https://youtu.be/sOA6eUmSJYs).
 
 An LLM (DeepSeek through OpenRouter, Gemini as fallback or with only a Gemini key) controls the current tab. It runs in a loop with the full history of the run:
 it calls a page tool, reads the result and decides the next step. Every step is shown on the phone and in the side
