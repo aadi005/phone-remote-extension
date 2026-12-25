@@ -1,5 +1,5 @@
 // Pure ranking, ordinals and guards for the Point agent (docs/AGENT.md §4). Items come from point.scan; every string is page data.
-const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
+const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|log[ -]?out|sign[ -]?out|unsubscribe|deactivate|revoke|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
 const words = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/['’]/g, '')
   .split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
 export const normalize = (s) => words(s).join(' ');

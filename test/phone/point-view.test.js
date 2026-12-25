@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pointLabel, stepText, agentErrorText } from '../../phone/point-logic.js';
 import { AGENT_ERRORS } from '../../shared/protocol.js';
+import { MAX_AGENT_STEPS } from '../../phone/shared/protocol.js';
 
 test('pointLabel: role and label, edge, and junk from the wire', () => {
   assert.equal(pointLabel({ id: 'c1', role: 'link', label: 'Home' }), 'link · Home');
@@ -89,10 +90,10 @@ test('agent: step cards, busy state, final once, ring redraw, cards cleared by t
   assert.deepEqual([w.send.disabled, w.stop.hidden, w.ends], [false, true, 1]);
   w.go('next');
   assert.equal(w.cards.kids.length, 0);
-  for (let i = 0; i < 200; i++) w.step({ n: 1, kind: 'model', text: String(i) });
-  assert.equal(w.cards.kids.length, 160);
-  w.step({ n: 160, kind: 'error', text: 'max_steps' });
-  await w.end({ ok: false, error: 'max_steps', steps: 160 });
+  for (let i = 0; i < MAX_AGENT_STEPS + 40; i++) w.step({ n: 1, kind: 'model', text: String(i) });
+  assert.equal(w.cards.kids.length, MAX_AGENT_STEPS);
+  w.step({ n: MAX_AGENT_STEPS, kind: 'error', text: 'max_steps' });
+  await w.end({ ok: false, error: 'max_steps', steps: MAX_AGENT_STEPS });
   assert.equal(w.lines().filter((l) => /too many steps/.test(l)).length, 1);
 });
 

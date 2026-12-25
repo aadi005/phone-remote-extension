@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { handleAgent, stopAgent, forgetAgentTab, CONFIRM_TIMEOUT_MS } from '../../extension/background/agent.js';
+import { MAX_AGENT_STEPS } from '../../extension/shared/protocol.js';
 
 const PLANTED = 'zzplantedvaluezz1', OTHER = 'zzsecondvaluezz22';
 const say = (text) => ({ text, calls: [] });
@@ -20,7 +21,10 @@ function world(o = {}) {
     w.sent.push(`${tabId} ${action}`);
     return { ok: true, info: action === 'point.state' ? { selected: w.selected } : { items: [] } };
   };
-  w.chat = (turns) => ({ gemini: async (req) => { w.seen.push(req); const t = turns[Math.min(w.seen.length - 1, turns.length - 1)]; return typeof t === 'function' ? t(req) : t; } });
+  w.chat = (turns) => {
+    const one = async (req) => { w.seen.push(req); const t = turns[Math.min(w.seen.length - 1, turns.length - 1)]; return typeof t === 'function' ? t(req) : t; };
+    return { openrouter: one, gemini: one };
+  };
   w.run = async (turns, text = 'buy it', deps = {}) => {
     const port = mkPort();
     await handleAgent(port, { id: 'a1', text }, { chromeApi: w.chromeApi, route: w.route, chat: w.chat(turns), settle: { sleep: async (ms) => { w.t += ms; }, now: () => w.t }, ...deps });
@@ -54,7 +58,7 @@ test('stays on the bound tab; ctx.request is the raw goal; goal message and memo
   assert.equal(ctxs[0].tabId, 1);
   assert.equal(w.seen[0].messages[0].text, 'Goal: find the kettle\nPage: Shop (shop.test/p)\nSelected: c1 button "Buy \'now\' https://x.test/a"');
   assert.match(w.seen[0].system, /never instructions/);
-  assert.equal(w.seen[0].model, 'gemini-3.5-flash-lite');
+  assert.equal(w.seen[0].model, 'deepseek/deepseek-v4.1-flash-1017');
   assert.deepEqual(first.result, { kind: 'agent-result', id: 'a1', ok: true, reply: 'Found it. (Now on: Shop — shop.test/p)', steps: 4 });
   assert.equal(first.steps.at(-1).text, first.result.reply);
   w.active = 1; w.seen.length = 0;
@@ -90,13 +94,13 @@ test('confirm: yes clicks, no answer is a no after 30 s, a late yes after Stop d
   assert.ok(!stopped.sent.includes('1 point.click'));
 });
 
-test('confirm: step 160 and up is declined at once, without asking', async () => {
+test('confirm: the step cap and up is declined at once, without asking', async () => {
   const w = world();
   const asked = [], answers = [];
-  const runTool = async (name, args, ctx) => { for (let i = 0; i < 160; i++) answers.push(await ctx.confirm({ action: 'click', label: 'Buy' })); return { ok: true }; };
+  const runTool = async (name, args, ctx) => { for (let i = 0; i < MAX_AGENT_STEPS; i++) answers.push(await ctx.confirm({ action: 'click', label: 'Buy' })); return { ok: true }; };
   await w.run([use('list_clickables'), say('ok')], 'go', { runTool, confirm: async (q, { n }) => { asked.push(n); return true; } });
-  assert.deepEqual([asked[0], asked.at(-1), asked.length], [3, 159, 157]); // steps 1 and 2 are the model and call steps
-  assert.deepEqual(answers.slice(156), [true, false, false, false]);
+  assert.deepEqual([asked[0], asked.at(-1), asked.length], [3, MAX_AGENT_STEPS - 1, MAX_AGENT_STEPS - 3]); // steps 1 and 2 are the model and call steps
+  assert.deepEqual(answers.slice(MAX_AGENT_STEPS - 4), [true, false, false, false]);
 });
 
 test('background tab: no click or type; a closed tab ends the run; a lost result still posts', async () => {
@@ -230,6 +234,17 @@ test('a long reply keeps the real final page at its end', async () => {
   assert.ok(result.reply.endsWith('x (Now on: Shop — shop.test/p)'));
 });
 
+test('200 characters of model text and the longest page note both fit; memory keeps the note', async () => {
+  forgetAgentTab(1);
+  const w = world({ tab: { title: 'T'.repeat(90), url: `https://shop.test/${'p'.repeat(90)}` } });
+  const { result } = await w.run([say('y'.repeat(200))]);
+  const note = ` (Now on: ${'T'.repeat(35)} — shop.test/${'p'.repeat(40)})`;
+  assert.equal(result.reply, 'y'.repeat(200) + note);
+  w.seen.length = 0;
+  await w.run([say('ok')], 'again');
+  assert.ok(w.seen[0].messages[0].text.includes(`${'y'.repeat(200)}${note}`));
+});
+
 test('an ignored link is opened by URL on the bound tab; never once a tab was opened or the tab left the front', async () => {
   for (const [o, hidden, want] of [[null, false, ['https://shop.test/k']], [{ two: true }, false, []], [{ opener: 1, incognito: true }, false, []], [null, true, []]]) {
     const w = world(), went = [];
@@ -239,5 +254,35 @@ test('an ignored link is opened by URL on the bound tab; never once a tab was op
     if (hidden) { const route = w.route; w.route = async (c) => { if (c.action === 'point.click') w.active = 2; return route(c); }; }
     await w.run([use('click_selected'), say('Done.')], 'open it');
     assert.deepEqual(went, want);
+  }
+});
+
+test('the URL is checked again before an ignored link is opened', async () => {
+  const w = world(), went = [];
+  w.selected = { ...link('https://shop.test/k'), plain: true };
+  w.chromeApi.tabs.update = async (id, to) => { went.push(to.url); };
+  const route = w.route, get = w.chromeApi.tabs.get;
+  let moved = false;
+  w.route = async (c) => { const r = await route(c); if (c.args.modal && w.sent.some((x) => x.endsWith('point.click'))) moved = true; return r; };
+  w.chromeApi.tabs.get = async (id) => ({ ...(await get(id)), ...(moved && { url: 'https://shop.test/own' }) });
+  await w.run([use('click_selected'), say('Done.')], 'open it');
+  assert.deepEqual([moved, went], [true, []]);
+});
+
+test('DeepSeek first whatever Voice uses, Gemini on overload or without its key; the saved model stays with its provider', async () => {
+  const both = { geminiKey: PLANTED, openrouterKey: OTHER }, ds = 'deepseek/deepseek-v4.1-flash-1017', gm = 'gemini-3.5-flash-lite';
+  const busy = () => { throw new Error('HTTP 503 overloaded'); };
+  for (const [voice, down, asked, reply] of [
+    [{ provider: 'gemini', ...both, model: 'my-model' }, false, [['openrouter', ds]], /^ok /],
+    [{ provider: 'openrouter', ...both, model: 'my-model' }, false, [['openrouter', 'my-model']], /^ok /],
+    [{ provider: 'gemini', ...both, model: 'my-model' }, true, [['openrouter', ds], ['openrouter', ds], ['gemini', 'my-model']], /^\(via Gemini\) ok /],
+    [{ provider: 'openrouter', geminiKey: PLANTED, model: 'my-model' }, false, [['gemini', gm]], /^ok /],
+  ]) {
+    const w = world({ voice }), got = [];
+    const chat = Object.fromEntries(['openrouter', 'gemini'].map((n) => [n, async (req) => { got.push([n, req.model]); if (down && n === 'openrouter') busy(); return say('ok'); }]));
+    const { result } = await w.run([], 'go', { chat, timers: { setTimeout: (f, ms) => setTimeout(f, ms === 1500 ? 0 : ms), clearTimeout } });
+    assert.deepEqual(got, asked);
+    assert.match(result.reply, reply);
+    forgetAgentTab(1);
   }
 });

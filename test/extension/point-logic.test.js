@@ -140,6 +140,18 @@ test('page-controlled text: role allowlist, prototype keys, risky from every nam
     ['A', 'link', 'other', false], ['B', 'button', 'other', false], ['Search', 'button', 'other', true], ['Sign in', 'button', 'other', true],
   ]);
 });
+test('log out and friends are risky; data-method links are not plain; point.state names a modal only on request', async () => {
+  const names = ['Log out', 'Logout', 'Sign out', 'Unsubscribe', 'Deactivate', 'Revoke'];
+  const e = env(names.map((n, i) => btn(n, i * 30)));
+  assert.deepEqual((await e.scan()).items.map((i) => i.risky), names.map(() => true));
+  const links = env([{}, { 'data-method': 'delete' }, { 'data-turbo-method': 'post' }, { 'data-remote': 'true' }]
+    .map((a, i) => h('a', { href: `/${i}`, ...a }, [0, i * 30, 50, 20], `L${i}`)));
+  assert.deepEqual((await links.scan()).items.map((i) => i.plain), [true, false, false, false]);
+  const dialog = h('div', { 'aria-modal': 'true', position: 'fixed' }, [200, 100, 600, 500], [btn('Yes', 300, 300)]);
+  const m = env([dialog]);
+  assert.equal((await m.run('point.state')).info.modal, undefined);
+  assert.match((await m.run('point.state', { modal: true })).info.modal, /^c\d+$/);
+});
 test('nearest: four directions, overlap preferred, nothing at the edge', () => {
   const { ctx } = env([]);
   const at = (name, left, top) => ({ name, rect: { left, top, width: 20, height: 20 } });

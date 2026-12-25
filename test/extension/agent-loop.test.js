@@ -143,7 +143,7 @@ test('execute gets the model turn number', async () => {
 });
 
 test('the system prompt plans multi-part goals', () => {
-  for (const s of [/parts in order/, /result lists the new page's items/, /never list the same page twice/, /"my profile" on GitHub/, /does not exist/, /summary .* of what was done/]) assert.match(SYSTEM_PROMPT, s);
+  for (const s of [/parts in order/, /result lists the new page's items/, /never list the same page twice/, /does not exist/, /under 200 characters.*of what was done/]) assert.match(SYSTEM_PROMPT, s);
 });
 
 test('the final page is appended to the reply; a failing lookup leaves the reply as it is', async () => {

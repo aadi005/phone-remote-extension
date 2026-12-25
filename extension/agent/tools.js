@@ -62,9 +62,8 @@ const NO_SELECTION = 'Nothing is selected. Call move_selector with an id first, 
 const PASSWORD = 'Refusing to type into a password field.';
 const CHANGED = 'The page changed (navigation). Ids from before are gone; call list_clickables again.';
 
-const NO_MATCH = "No visible match. It may be inside a closed menu: open a menu button (e.g. 'Open user navigation menu') and search again.";
+const NO_MATCH = 'No visible match. It may be inside a closed menu: open a menu button and search again.';
 const SNAPSHOT = 25;
-const DEAD_LINK = 'The page did not change. If this link should open another page: navigate reload, find it again and click it. Do not use back.';
 
 class ToolError extends Error {}
 const stop = (message) => { throw new ToolError(message); };
@@ -174,21 +173,29 @@ function outcome(ctx, before, tab) {
   return { navigated, page: pageOf(tab) };
 }
 
+// Id of the modal that is up (null when none), undefined when the page cannot say.
+async function modalNow(ctx) {
+  const r = await ctx.route({ action: 'point.state', args: { modal: true } });
+  return r?.ok ? r.info.modal ?? null : undefined;
+}
+
 // Click or type. It can unload the page before the reply arrives (`lost`): success only if the URL then changed.
 async function press(ctx, action, args, unloads, href, direct) {
   const before = await ctx.tabs.get(ctx.tabId);
   const follow = unloads ? ctx.watchNewTab?.() : undefined;
   let r, lost, tab, moved;
-  const linked = leads(href, before.url);
+  const modal = direct ? await modalNow(ctx) : undefined;
   try {
     r = await ctx.route({ action, args });
     lost = unloads && !r?.ok && r?.error === 'unsupported' && !r.info;
     if (!lost) unwrap(ctx, r, args);
-    tab = unloads ? await settle(ctx, undefined, linked ? before.url : undefined, direct ? 1500 : undefined) : await ctx.tabs.get(ctx.tabId);
+    tab = unloads ? await settle(ctx, undefined, direct ? before.url : undefined, direct ? 1500 : undefined) : await ctx.tabs.get(ctx.tabId);
   } finally { moved = await follow?.(tab ? before : null, href, (get) => settle(ctx, get)); } // only a press that went through may move the run
   // The page ignored the click (seen after in-app navigation): open the link for real, which also makes a history entry.
-  if (direct && !moved && tab?.url === before.url && tab.status === 'complete' && !tab.pendingUrl && await ctx.go?.(direct)) {
-    tab = await settle(ctx, undefined, before.url);
+  // Not when the click opened a modal: then the page chose to answer in place.
+  if (direct && !moved && tab?.url === before.url && tab.status === 'complete' && !tab.pendingUrl) {
+    const now = await modalNow(ctx);
+    if ((now === null || (now && now === modal)) && await ctx.go?.(direct, before.url)) tab = await settle(ctx, undefined, before.url);
   }
   if (moved?.tab) { // ids from the old tab are no good here
     ctx.scanUrl = null;
@@ -197,7 +204,6 @@ async function press(ctx, action, args, unloads, href, direct) {
   const after = { ...outcome(ctx, before, tab), ...(moved?.closed && { new_tab: false }) };
   if (lost && !after.navigated) stop(CHANGED);
   if (after.navigated) Object.assign(after, await snapshot(ctx));
-  else if (linked) after.hint = DEAD_LINK;
   return { r, lost, after };
 }
 
@@ -232,7 +238,7 @@ const RUN = {
   async click_selected({ id }, ctx) {
     const item = await target(ctx, id);
     if (isRisky(item)) await confirmed(ctx, item, 'click');
-    const direct = directUrl(item, (await ctx.tabs.get(ctx.tabId)).url);
+    const direct = isRisky(item) ? null : directUrl(item, (await ctx.tabs.get(ctx.tabId)).url); // never repeat a risky press
     return { clicked: short(item), ...(await press(ctx, 'point.click', { id: item.id }, true, item.href, direct)).after };
   },
   async type_text({ text, submit = false, id }, ctx) {

@@ -17,7 +17,7 @@
   const CARD = 'li,article,[data-component-type],[data-asin],ytd-rich-item-renderer,ytd-video-renderer';
   const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
-  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
+  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|log[ -]?out|sign[ -]?out|unsubscribe|deactivate|revoke|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
   const MODAL = 'dialog:modal,[aria-modal="true"]';
   const SAMPLES = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]; // centre first
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -131,7 +131,7 @@
       inView: onScreen(rect),
       href: el.href ? String(el.href).slice(0, 300) : '',
       // A link a click would follow in this tab: the only kind that may be opened by its URL when the click is ignored.
-      plain: el.matches('a[href]:not([download])') && /^(_self)?$/i.test(el.target || g.document.querySelector('base[target]')?.target || ''),
+      plain: el.matches('a[href]:not([download]):not([data-method]):not([data-turbo-method]):not([data-remote])') && /^(_self)?$/i.test(el.target || g.document.querySelector('base[target]')?.target || ''),
       search: isSearch(el),
       risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),
@@ -420,7 +420,8 @@
     }
     if (action === 'point.state') {
       const el = byId(selected);
-      return ok({ selected: el && !isPassword(el) ? describe(el) : null });
+      const modal = args?.modal && activeModal(collect().modals);
+      return ok({ selected: el && !isPassword(el) ? describe(el) : null, ...(modal && { modal: idOf(modal) }) });
     }
     if (action === 'point.select' || action === 'point.locate') {
       if (!isId(args.id)) return fail('bad_id');

@@ -183,28 +183,25 @@ test('a failed snapshot keeps the navigation result and leaves ids retired', asy
 test('find_clickable with no match hints at closed menus', async () => {
   const r = await page(items).run('find_clickable', { query: 'profile' });
   assert.deepEqual(r.matches, []);
-  assert.equal(r.hint, "No visible match. It may be inside a closed menu: open a menu button (e.g. 'Open user navigation menu') and search again.");
+  assert.equal(r.hint, 'No visible match. It may be inside a closed menu: open a menu button and search again.');
   assert.equal((await page(items).run('find_clickable', { query: 'home' })).hint, undefined);
 });
 
-test('a pressed link waits for a late URL change; other presses do not', async () => {
-  const late = (href) => {
-    const p = page([item('c1', 'Pulls', { href })]);
-    p.ctx.tabs.get = async () => ({ url: p.t >= 2000 ? 'https://shop.test/pulls' : 'https://shop.test/s', status: 'complete', title: 't' });
+test('only a link we may open ourselves waits for a late URL change', async () => {
+  const late = (o) => {
+    const p = page([item('c1', 'Pulls', { href: 'https://shop.test/pulls', plain: true, ...o })]);
+    p.ctx.tabs.get = async () => ({ url: p.t >= 1200 ? 'https://shop.test/pulls' : 'https://shop.test/s', status: 'complete', title: 't' });
     return p;
   };
-  assert.equal((await late('https://shop.test/pulls').run('click_selected', { id: 'c1' })).navigated, true);
-  const dead = page([item('c1', 'Profile', { href: 'https://shop.test/me' })]);
-  assert.match((await dead.run('click_selected', { id: 'c1' })).hint, /navigate reload/);
-  for (const href of ['', 'https://shop.test/s#top']) {
-    const p = late(href);
-    assert.equal((await p.run('click_selected', { id: 'c1' })).navigated, false, href);
-    assert.ok(p.t < 2000, href);
-    assert.equal((await late(href).run('click_selected', { id: 'c1' })).hint, undefined);
+  assert.equal((await late().run('click_selected', { id: 'c1' })).navigated, true);
+  for (const o of [{ plain: false }, { href: '' }, { href: 'https://shop.test/s#top' }]) {
+    const p = late(o);
+    assert.equal((await p.run('click_selected', { id: 'c1' })).navigated, false, JSON.stringify(o));
+    assert.ok(p.t < 1200, JSON.stringify(o));
   }
 });
 
-test('a link the page ignores is opened by its own URL, after the risk confirm, and only a plain same-origin one', async () => {
+test('a link the page ignores is opened by its own URL: only a plain, same-origin, not risky one, and no new modal', async () => {
   const dead = (o, yes) => {
     const p = page([item('c1', 'Pulls', { href: 'https://shop.test/pulls', plain: true, ...o })], { yes: () => yes });
     p.went = [];
@@ -213,7 +210,7 @@ test('a link the page ignores is opened by its own URL, after the risk confirm, 
   };
   const p = dead();
   const r = await p.run('click_selected', { id: 'c1' });
-  assert.deepEqual([p.went, r.navigated, r.hint, r.page.path], [['https://shop.test/pulls'], true, undefined, 'shop.test/pulls']);
+  assert.deepEqual([p.went, r.navigated, r.page.path], [['https://shop.test/pulls'], true, 'shop.test/pulls']);
   assert.ok(p.t < 4000);
   for (const o of [{ href: 'javascript:void(0)' }, { href: 'https://other.test/x' }, { href: 'http://shop.test/pulls' }, { href: 'https://shop.test/s?k=secretquery#top' },
     { plain: false }, { href: `https://shop.test/${'a'.repeat(300)}`.slice(0, 300) }]) {
@@ -226,7 +223,17 @@ test('a link the page ignores is opened by its own URL, after the risk confirm, 
   assert.deepEqual([no.went, no.sent.includes('point.click')], [[], false]);
   const yes = dead({ label: 'Delete' }, true);
   await yes.run('click_selected', { id: 'c1' });
-  assert.deepEqual([yes.asked.length, yes.went.length], [1, 1]);
+  assert.deepEqual([yes.asked.length, yes.sent.includes('point.click'), yes.went], [1, true, []]); // pressed once, never repeated
+  // A modal the click opened keeps the page; one that was already up does not.
+  for (const [before, after, want] of [[undefined, 'c9', 0], ['c9', 'c9', 1], ['c8', 'c9', 0]]) {
+    const q = dead(), route = q.ctx.route;
+    q.ctx.route = async (c) => {
+      const r = await route(c);
+      return c.args?.modal ? { ok: true, info: { ...r.info, modal: q.sent.includes('point.click') ? after : before } } : r;
+    };
+    await q.run('click_selected', { id: 'c1' });
+    assert.equal(q.went.length, want, `${before} -> ${after}`);
+  }
   const clicked = dead();
   clicked.ctx.route = async ({ action, args }) => { if (action === 'point.click') clicked.url = 'https://shop.test/elsewhere'; return action === 'point.scan' ? { ok: true, info: { items: [] } } : { ok: true, info: action === 'point.state' || action === 'point.select' ? { selected: { id: 'c1', role: 'link', label: 'Pulls', href: 'https://shop.test/pulls', plain: true } } : {} }; };
   await clicked.run('click_selected', { id: 'c1' });
