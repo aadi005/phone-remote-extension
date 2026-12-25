@@ -13,7 +13,7 @@ import { redact } from '../llm/http.js';
 
 export const VOICE_TIMEOUT_MS = 30_000; // Gemini was seen taking 125 s under load
 // retry/fallback only for these; the status words are case-sensitive so a 404 "model unavailable" is final
-const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(e);
+export const overloaded = (e) => /HTTP (429|503)|high demand|overloaded/i.test(e) || /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(e);
 const DEFAULT_MODEL = { gemini: GEMINI_DEFAULT_MODEL, openrouter: OPENROUTER_DEFAULT_MODEL };
 const LABEL = { gemini: 'Gemini', openrouter: 'DeepSeek' };
 const KIND_TO_ERROR = { input: 'bad_text', provider: 'provider_error', invalid: 'invalid_output', aborted: 'timeout' };
