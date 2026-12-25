@@ -61,6 +61,18 @@ test('a covered item is not in view: left out of the list, ranked after an equal
   assert.deepEqual((await p.run('find_clickable', { query: 'sort' })).matches.map((m) => [m.id, m.in_view]), [['c2', true], ['c1', false]]);
 });
 
+test('a covered item: the model is told, and it is left out of results', async () => {
+  const no = () => ({ ok: false, error: 'unsupported', info: 'covered' });
+  const p = page([item('c1', 'Sort', { covered: true }), item('c2', 'Kettle', { href: 'https://shop.test/k' })], { on: { 'point.select': no } });
+  assert.deepEqual((await p.run('list_results', {})).results.map((r) => r.id), ['c2']);
+  const told = 'c1 ("Sort") is covered by a popup or drawer. Close it first or pick another item.';
+  assert.equal(await error(p, 'move_selector', { id: 'c1' }), told);
+  assert.equal(await error(p, 'click_selected', { id: 'c1' }), told);
+  const q = page(items, { on: { 'point.click': no } });
+  q.selected = items[0];
+  assert.equal(await error(q, 'click_selected', {}), 'c1 ("Home") is covered by a popup or drawer. Close it first or pick another item.');
+});
+
 test('page error strings', async () => {
   const p = page(items);
   assert.equal(await error(p, 'click_selected', {}), 'Nothing is selected. Call move_selector with an id first, or pass "id".');

@@ -56,3 +56,9 @@ test('risky, word guard and page path', () => {
   assert.equal(pagePath('data:text/html,secret'), '');
   assert.equal(pagePath('nonsense'), '');
 });
+
+test('rankMatches: covered only breaks a tie, so an exact label under a sticky header still ranks first', () => {
+  const it = (label, covered) => ({ label, role: 'link', region: 'main', inView: !covered, ...(covered && { covered }) });
+  const found = rankMatches([it('Sort by price'), it('Sort', true), it('Sort')], 'sort');
+  assert.deepEqual(found.map((m) => [m.item.label, !!m.item.covered]), [['Sort', false], ['Sort', true], ['Sort by price', false]]);
+});

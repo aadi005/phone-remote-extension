@@ -25,17 +25,17 @@ function matchOne(el, s) {
 function h(tag, attrs = {}, rect = null, kids = []) {
   const [left, top, width, height] = rect || [0, 0, 0, 0];
   const el = {
-    nodeType: 1, tagName: tag.toUpperCase(), attrs, parentElement: null, isConnected: true, events: [], shadowRoot: null,
+    nodeType: 1, tagName: tag.toUpperCase(), localName: tag, attrs, parentElement: null, isConnected: true, events: [], shadowRoot: null,
     isContentEditable: 'contenteditable' in attrs, children: [], childElementCount: 0, text: typeof kids === 'string' ? kids : '',
     id: attrs.id || '', type: attrs.type ?? (tag === 'input' ? 'text' : ''), value: attrs.value || '', href: attrs.href,
     pos: { left, top, width, height },
     getAttribute: (n) => (n in attrs ? String(attrs[n]) : null),
     get textContent() { return el.text + el.children.map((c) => c.textContent).join(''); }, get innerText() { return el.textContent; },
     matches: (sel) => split(sel).some((s) => matchOne(el, s)),
-    closest(sel) { for (let n = el; n; n = n.parentElement) if (n.matches(sel)) return n; return null; },
+    closest(sel) { for (let n = el, i = 0; n && i < 9; n = n.parentElement, i++) if (n.matches(sel)) return n; return null; },
     querySelectorAll: (sel) => el.children.flatMap((c) => [c, ...c.querySelectorAll('*')]).filter((c) => sel === '*' || c.matches(sel)),
     querySelector: (sel) => el.querySelectorAll(sel)[0] || null,
-    fixed: () => attrs.position === 'fixed' || !!el.parentElement?.fixed(),
+    fixed: () => attrs.position === 'fixed' || !!(el.up ?? el.parentElement)?.fixed(),
     getRootNode: () => ({ getElementById: (id) => el.doc.querySelector(`[id="${id}"]`) }),
     getBoundingClientRect: (p = el.pos, y = p.top - (el.fixed() ? 0 : el.win.scrollY)) => ({ ...p, top: y, right: p.left + p.width, bottom: y + p.height }),
     checkVisibility: () => !attrs.hidden, scrollIntoView() { el.win.scrollY = el.pos.top - 300; },
@@ -62,7 +62,8 @@ function env(nodes, { top = true } = {}) {
   };
   const Ev = class { constructor(t) { this.type = t; } };
   const ctx = {
-    console, document, WeakRef, innerWidth: 1000, innerHeight: 800, scrollX: 0, scrollY: 0, location: { href: 'https://x.test/' },
+    console, document, WeakRef, Node: class { get parentElement() { return this.up ?? this.parentElement; } }, // the real getter
+    innerWidth: 1000, innerHeight: 800, scrollX: 0, scrollY: 0, location: { href: 'https://x.test/' },
     getComputedStyle: (e) => ({ position: e.attrs.position || 'static' }), scrollTo({ top: y }) { ctx.scrollY = y; },
     addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout,
     Event: Ev, KeyboardEvent: Ev, PointerEvent: Ev, MouseEvent: Ev, InputEvent: Ev, scrollBy({ top: y }) { ctx.scrollY += y; },
@@ -295,12 +296,12 @@ test('covered: a selection a drawer opened over is replaced on show, and a move 
 });
 
 test('covered: an open aria-modal dialog owns the D-pad, a hidden one does not', async () => {
-  const dialog = h('div', { 'aria-modal': 'true', position: 'fixed' }, [200, 200, 400, 300], [btn('Yes', 300, 300), btn('No', 300, 400)]);
+  const dialog = h('div', { 'aria-modal': 'true', position: 'fixed' }, [200, 100, 600, 500], [btn('Yes', 300, 300), btn('No', 300, 400)]);
   const e = env([btn('Page', 100), btn('Under', 600), dialog]);
   assert.equal((await e.run('point.show')).info.label, 'Yes');
   assert.equal((await e.run('point.move', { dir: 'right' })).info.label, 'No');
   assert.deepEqual((await e.run('point.move', { dir: 'down' })).info, { edge: true }); // 'Under' is reachable but outside
-  e.ctx.scrollY = 0;
+  assert.equal(e.ctx.scrollY, 0); // the page behind a modal is not scrolled
   assert.deepEqual((await e.scan()).items.filter((i) => i.covered).map((i) => i.label), ['Page', 'Under']);
   dialog.checkVisibility = () => false;
   e.ctx.document.elementFromPoint = () => e.ctx.document.querySelector('button');
@@ -342,4 +343,67 @@ test('covered: shadow-root items are hit through their host, and hit-tests stay 
   calls = 0;
   await e.scan();
   assert.ok(calls <= 5 * 30, `scan made ${calls} hit-tests for the items on screen`);
+});
+
+test('covered: a closed off-screen drawer is never selected, pressed or scrolled for', async () => {
+  const inside = btn('Inside', 100, -200, { position: 'fixed' }), panel = h('div', { position: 'fixed' }, [-300, 0, 300, 800], [inside]);
+  const e = env([panel, btn('Page', 100, 100)]);
+  assert.equal((await e.run('point.show')).info.label, 'Page');
+  for (const dir of ['left', 'up', 'down']) assert.equal((await e.run('point.move', { dir })).info.edge, true);
+  e.ctx.scrollY = 0;
+  assert.equal((await e.run('point.select', { id: await e.idOf('Inside') })).info, 'covered');
+  assert.equal(e.ctx.scrollY, 0);
+  assert.equal((await e.run('point.state')).info.selected.label, 'Page');
+});
+
+test('covered: click and type refuse a selection a drawer opened over; select restores page and inner scroll', async () => {
+  const sort = btn('Sort', 100, 650), field = h('input', { 'aria-label': 'Query' }, [650, 140, 100, 20]);
+  const list = h('div', {}, null, [sort, field]), panel = drawer();
+  const e = env([list, btn('Left', 100, 100), panel]);
+  Object.assign(list, { scrollTop: 40, scrollLeft: 0, scrollHeight: 500, clientHeight: 100, scrollTo({ top }) { list.scrollTop = top; } });
+  for (const el of [sort, field]) el.scrollIntoView = () => { list.scrollTop = 300; e.ctx.scrollY = 50; };
+  const size = panel.pos;
+  for (const [name, action] of [['Sort', 'point.click'], ['Query', 'point.type']]) {
+    panel.pos = { left: 0, top: 0, width: 0, height: 0 };
+    await e.run('point.select', { id: await e.idOf(name) });
+    panel.pos = size;
+    assert.deepEqual(await e.run(action, { text: 'a' }), { ok: false, error: 'unsupported', info: 'covered' });
+  }
+  assert.equal((await e.run('point.select', { id: await e.idOf('Sort') })).info, 'covered');
+  assert.deepEqual([sort.events, field.events, field.value, list.scrollTop, e.ctx.scrollY], [[], [], '', 40, 0]);
+  await e.run('point.select', { id: await e.idOf('Left') });
+  await e.run('point.move', { dir: 'right' });
+  assert.equal(list.scrollTop, 40);
+});
+
+test('covered: a slotted button belongs to the modal in the shadow root around its slot', async () => {
+  const slotted = btn('Slotted', 300, 300), slot = h('slot'), dialog = h('div', { 'aria-modal': 'true' }, [200, 100, 600, 500], [slot]);
+  const hostEl = h('div', {}, [200, 100, 600, 500], [slotted]);
+  const e = env([hostEl, btn('Page', 700)]);
+  for (const el of [slot, dialog]) Object.assign(el, { win: e.ctx, doc: e.ctx.document });
+  dialog.getRootNode = () => ({ host: hostEl });
+  slotted.assignedSlot = slot;
+  hostEl.shadowRoot = { querySelectorAll: () => [dialog, slot], elementFromPoint: () => dialog };
+  assert.equal((await e.run('point.show')).info.label, 'Slotted');
+  assert.equal((await e.run('point.move', { dir: 'down' })).info.edge, true);
+  assert.deepEqual((await e.scan()).items.filter((i) => i.covered).map((i) => i.label), ['Page']);
+});
+
+test('covered: a small aria-modal that blocks nothing does not trap; a fixed backdrop around it does', async () => {
+  for (const [backdrop, label] of [['static', 'Page'], ['fixed', undefined]]) {
+    const dialog = h('div', { 'aria-modal': 'true' }, [0, 300, 200, 100], [btn('Yes', 320)]);
+    const e = env([h('div', { position: backdrop }, [0, 0, 1000, 800], [dialog]), btn('Page', 600)]);
+    await e.run('point.select', { id: await e.idOf('Yes') });
+    assert.equal((await e.run('point.move', { dir: 'down' })).info.label, label);
+  }
+});
+
+test('clobbered form properties neither hang nor break show, move or scan', { timeout: 5000 }, async () => {
+  const slotIn = h('input', { name: 'assignedSlot' }, [0, 40, 50, 20]), parentIn = h('input', { name: 'parentElement' }, [0, 70, 50, 20]);
+  const form = h('form', {}, [0, 0, 100, 200], [slotIn, parentIn, btn('Go', 100)]);
+  const e = env([h('nav', {}, null, [form])]);
+  Object.assign(form, { up: form.parentElement, assignedSlot: slotIn, parentElement: parentIn });
+  assert.equal((await e.run('point.show')).ok, true);
+  assert.equal((await e.run('point.move', { dir: 'down' })).ok, true);
+  assert.deepEqual((await e.scan()).items.map((i) => i.region), ['nav', 'nav', 'nav']);
 });

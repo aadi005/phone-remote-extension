@@ -28,8 +28,14 @@
   const tag = (el) => String(el.tagName).toLowerCase();
   const attr = (el, n) => el.getAttribute(n) || '';
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-  const parentOf = (el) => el.parentElement || el.getRootNode?.().host || null;
-  const up = (el, test) => { for (let n = el; n; n = parentOf(n)) if (test(n)) return n; return null; };
+  // Prototype getters: <input name="parentElement"> would otherwise shadow the property on its form (a loop).
+  const parentGet = g.Node && Object.getOwnPropertyDescriptor(g.Node.prototype, 'parentElement')?.get;
+  const parentEl = (el) => (parentGet ? parentGet.call(el) : el.parentElement);
+  const rootOf = (el) => (g.Node?.prototype.getRootNode ? g.Node.prototype.getRootNode.call(el) : el.getRootNode?.());
+  const parentOf = (el) => { const root = !parentEl(el) && rootOf(el); return root ? (root.nodeType !== 9 && root.host) || null : parentEl(el); };
+  // Every ancestor walk is capped: a hostile page must not hang it.
+  const up = (el, test, step = parentOf) => { for (let n = el, i = 0; n && i < 512; n = step(n), i++) if (test(n)) return n; return null; };
+  const above = (n) => (n.assignedSlot?.localName === 'slot' ? n.assignedSlot : parentOf(n)); // as rendered
   const isPassword = (el) => String(el.type).toLowerCase() === 'password' || /password/i.test(attr(el, 'autocomplete'));
   function idOf(el) {
     let id = ids.get(el);
@@ -99,10 +105,9 @@
     // Outermost of nested clickables wins, except a wrapper that would hide a text field or (if weak) a real control.
     const dropped = new Set();
     for (const el of found.keys()) {
-      for (let p = parentOf(el); p; p = parentOf(p)) {
-        if (!found.has(p)) continue;
-        if ((el.matches(ENTRY) && !p.matches(ENTRY)) || (el.matches(NATIVE) && !p.matches(NATIVE))) dropped.add(p);
-      }
+      up(parentOf(el), (p) => {
+        if (found.has(p) && ((el.matches(ENTRY) && !p.matches(ENTRY)) || (el.matches(NATIVE) && !p.matches(NATIVE)))) dropped.add(p);
+      });
     }
     for (const el of found.keys()) {
       if (!dropped.has(el) && up(parentOf(el), (p) => found.has(p) && !dropped.has(p))) dropped.add(el);
@@ -134,24 +139,22 @@
   }
   const brief = (el) => ({ id: idOf(el), role: role(el), label: label(el).slice(0, 60) });
   // ---- occlusion, by position (viewport coordinates) ----
-  const above = (n) => n.assignedSlot || parentOf(n);
   // What a click at (x, y) lands on, open shadow roots included (our ring is pointer-events:none, so never it).
   function hitAt(x, y) {
     let hit = g.document.elementFromPoint(x, y);
-    for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint(x, y)) && deeper !== hit;) hit = deeper;
+    for (let deeper; (deeper = hit?.shadowRoot?.elementFromPoint?.(x, y)) && deeper !== hit;) hit = deeper;
     return hit;
   }
   // The hit is el, inside it, or one of its <label>s (styled checkboxes sit under theirs).
   function reaches(el, hit) {
-    for (let n = hit; n; n = above(n)) if (n === el || Array.prototype.includes.call(el.labels || [], n)) return true;
-    return false;
+    return !!up(hit, (n) => n === el || Array.prototype.includes.call(el.labels || [], n), above);
   }
   // The hit belongs to a fixed or sticky layer that el is not in: a drawer, popup, backdrop or stuck bar.
   function onLayer(el, hit) {
     const own = new Set();
-    for (let n = el; n; n = above(n)) own.add(n);
-    for (let n = hit; n && !own.has(n); n = above(n)) if (/^(fixed|sticky)$/.test(g.getComputedStyle(n).position)) return true;
-    return false;
+    up(el, (n) => { own.add(n); }, above);
+    const stop = up(hit, (n) => own.has(n) || /^(fixed|sticky)$/.test(g.getComputedStyle(n).position), above);
+    return !!stop && !own.has(stop);
   }
   // The parts of el's boxes inside the viewport (a wrapped link has one per line).
   const shownBoxes = (el) => [...el.getClientRects()].map((r) => ({
@@ -171,27 +174,43 @@
     }
     return boxes.length > 0 && !reached;
   }
-  // The showing, topmost explicit modal; while there is one only its items count (unless it has none).
-  const activeModal = (modals) => modals.findLast((m) => { const r = m.getBoundingClientRect(); return visible(m, r) && onScreen(r) && !covered(m); });
-  const within = (el, box) => !!up(el, (n) => n === box);
+  // It, or a fixed backdrop around it, takes a good part of the screen. A small non-blocking aria-modal must not trap.
+  const big = (n) => { const r = n.getBoundingClientRect(); return r.width * r.height >= 0.3 * g.innerWidth * g.innerHeight; };
+  const blocks = (m) => m.matches('dialog:modal') || !!up(m, (n) => (n === m || g.getComputedStyle(n).position === 'fixed') && big(n), above);
+  // The showing, topmost modal; while there is one only its items count (unless it has none).
+  const activeModal = (modals) => modals.findLast((m) => { const r = m.getBoundingClientRect(); return visible(m, r) && onScreen(r) && !covered(m) && blocks(m); });
+  const within = (el, box) => !!up(el, (n) => n === box, above);
   function scoped({ list, modals }) {
     const modal = activeModal(modals);
     const inside = modal ? list.filter((c) => within(c.el, modal)) : [];
-    return inside.length ? inside : list;
+    return inside.length ? { list: inside, modal: true } : { list };
   }
   const centreOn = (el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-  // Best first, the first item the user can see. One that cannot be tested or is blocked (off screen, clipped by a
-  // scroll box, under a sticky bar) is centred and tested again, a few times at most; still blocked: the page goes back.
-  function firstClear(cands, tries = 5) {
-    return cands.find(({ el }) => {
-      if (onScreen(el.getBoundingClientRect()) && !covered(el)) return true;
-      if (tries-- <= 0) return false;
-      const left = g.scrollX, top = g.scrollY;
-      centreOn(el);
-      if (!covered(el)) return true;
+  const clear = (el) => onScreen(el.getBoundingClientRect()) && !covered(el);
+  // Put the page and every scroll box around el back where they are now.
+  function saveScroll(el) {
+    const left = g.scrollX, top = g.scrollY, boxes = [];
+    up(parentOf(el), (n) => {
+      if (n.scrollTop || n.scrollLeft || n.scrollHeight > n.clientHeight || n.scrollWidth > n.clientWidth) boxes.push([n, n.scrollLeft, n.scrollTop]);
+    }, above);
+    return () => {
+      for (const [n, x, y] of boxes) (g.Element?.prototype.scrollTo || n.scrollTo).call(n, { left: x, top: y, behavior: 'instant' });
       g.scrollTo({ left, top, behavior: 'instant' });
-      return false;
-    });
+    };
+  }
+  // Make el visible to the user, centring it if needed. False, with the scroll restored, when it stays off screen
+  // (a closed drawer) or covered.
+  function expose(el) {
+    if (clear(el)) return true;
+    const restore = saveScroll(el);
+    centreOn(el);
+    if (clear(el)) return true;
+    restore();
+    return false;
+  }
+  // Best first, the first item the user can see; at most a few blocked ones are scrolled to and tested again.
+  function firstClear(cands, tries = 5) {
+    return cands.find(({ el }) => clear(el) || (tries-- > 0 && expose(el)));
   }
   // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> candidates, best first
   function ranked(cur, cands, dir) {
@@ -239,17 +258,17 @@
   const fail = (info, error = 'unsupported') => ({ ok: false, error, info });
   const ok = (info) => ({ ok: true, info });
   const reveal = (el) => !onScreen(el.getBoundingClientRect()) && (el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }), true); // -> scrolled
-  function select(el) {
+  function select(el) { // -> scrolled, or null when the user cannot be shown it (selection unchanged)
+    const scrolled = !onScreen(el.getBoundingClientRect());
+    if (!expose(el)) return null;
     selected = idOf(el);
-    const scrolled = reveal(el);
-    if (covered(el)) centreOn(el); // under a sticky bar
     showRing();
     return scrolled;
   }
   const isId = (id) => typeof id === 'string' && /^c[0-9]{1,5}$/.test(id);
   // Focused item, else first on-screen main item, else first on screen, else one off screen; never a covered one.
   function pickDefault(found) {
-    const list = scoped(found);
+    const { list } = scoped(found);
     const active = PR.keyboard?.deepActive();
     const seen = list.filter((c) => onScreen(c.rect));
     return (firstClear(list.filter((c) => c.el === active)) || [...seen.filter((c) => region(c.el) === 'main'), ...seen].find((c) => !covered(c.el))
@@ -266,10 +285,15 @@
   function move(dir) {
     let el = byId(selected);
     if (!el || !onScreen(el.getBoundingClientRect(), 0.5)) return show(); // nothing to move from
-    const find = () => firstClear(ranked({ rect: el.getBoundingClientRect() }, scoped(collect()).filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir));
+    let modal = false;
+    const find = () => {
+      const s = scoped(collect());
+      modal = s.modal;
+      return firstClear(ranked({ rect: el.getBoundingClientRect() }, s.list.filter((c) => c.el !== el && onScreen(c.rect, 0.5)), dir));
+    };
     let next = find();
     let scrolled = false;
-    if (!next) {
+    if (!next && !modal) { // never scroll the page behind a modal
       const [dx, dy] = DIRS[dir];
       g.scrollBy({ left: dx * g.innerWidth * 0.8, top: dy * g.innerHeight * 0.8, behavior: 'instant' });
       scrolled = true;
@@ -325,7 +349,7 @@
     if (isPassword(el)) return fail('password');
     const kind = PR.keyboard?.fieldKind(el);
     if (!kind || (submit && kind !== 'input')) return fail('not_field'); // Enter in a multi-line field is a newline, not a submit
-    reveal(el);
+    if (!expose(el)) return fail('covered');
     el.focus({ preventScroll: true });
     if (PR.keyboard.deepActive() !== el) return fail('not_field'); // never type into whatever else has the focus
     if (kind === 'contenteditable') g.getSelection().selectAllChildren(el); else el.select();
@@ -372,7 +396,7 @@
       if (!el) return fail('stale_id');
       if (action === 'point.locate') return locate(el);
       const scrolled = select(el);
-      return ok({ ...brief(el), scrolled });
+      return scrolled === null ? fail('covered') : ok({ ...brief(el), scrolled });
     }
     if (action === 'point.click' || action === 'point.type') {
       if (action === 'point.type' && (typeof args.text !== 'string' || !args.text || args.text.length > 200
@@ -382,6 +406,7 @@
       const el = byId(selected);
       if (!el) return fail(selected ? 'stale_id' : 'no_selection');
       if (action === 'point.type') return type(el, args);
+      if (!expose(el)) return fail('covered');
       const info = brief(el); // before the click: the element may change or go
       click(el);
       return ok(info);
