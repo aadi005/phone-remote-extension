@@ -19,7 +19,7 @@ export const TIMINGS = Object.freeze({
   signalCloseDelayMs: 1500, // keep signaling open this long after auth so the host never sees us leave mid-auth
   cmdTimeoutMs: 3000, // sendCmd ack timeout (PLAN 12 T6)
   voiceTimeoutMs: 45 * 1000, // voice request; the laptop aborts at 30 s
-  agentTimeoutMs: 100 * 1000, // agent run; the laptop aborts at 90 s
+  agentTimeoutMs: 200 * 1000, // agent run; the laptop aborts at 180 s
   maxMissedPings: 3,
 });
 

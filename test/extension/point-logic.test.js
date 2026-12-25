@@ -66,6 +66,7 @@ function env(nodes, { top = true } = {}) {
     innerWidth: 1000, innerHeight: 800, scrollX: 0, scrollY: 0, location: { href: 'https://x.test/' },
     getComputedStyle: (e) => ({ position: e.attrs.position || 'static' }), scrollTo({ top: y }) { ctx.scrollY = y; },
     addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {}, setTimeout, clearTimeout,
+    MutationObserver: class { constructor(f) { ctx.mutate = f; } observe() {} disconnect() {} },
     Event: Ev, KeyboardEvent: Ev, PointerEvent: Ev, MouseEvent: Ev, InputEvent: Ev, scrollBy({ top: y }) { ctx.scrollY += y; },
   };
   Object.assign(ctx, { globalThis: ctx, self: ctx, top: top ? ctx : {} });
@@ -76,6 +77,14 @@ function env(nodes, { top = true } = {}) {
   const scan = async () => (await run('point.scan')).info, idOf = async (name) => (await scan()).items.find((i) => i.label === name).id;
   return { ctx, run, scan, idOf };
 }
+test('scan after a navigation waits for a quiet DOM with the tab title and URL, at most 2 s', async () => {
+  const e = env([btn('Old', 0)]), t0 = Date.now(), settle = { url: 'https://x.test/', title: 'New' };
+  setTimeout(() => { e.ctx.document.title = 'New'; e.ctx.mutate(); }, 100);
+  await e.run('point.scan', { settle });
+  assert.ok(Date.now() - t0 >= 390 && Date.now() - t0 < 1500);
+  assert.equal((await e.run('point.scan', { settle: { ...settle, title: 'Never' } })).ok, true); // capped
+  assert.ok(Date.now() - t0 >= 2300);
+});
 test('subframes register nothing', async () => {
   const { ctx, run } = env([], { top: false });
   assert.equal(ctx.PR.point, undefined);
@@ -139,6 +148,18 @@ test('page-controlled text: role allowlist, prototype keys, risky from every nam
   assert.deepEqual((await e.scan()).items.map((i) => [i.label, i.role, i.region, i.risky]), [
     ['A', 'link', 'other', false], ['B', 'button', 'other', false], ['Search', 'button', 'other', true], ['Sign in', 'button', 'other', true],
   ]);
+});
+test('log out and friends are risky; data-method links are not plain; point.state names a modal only on request', async () => {
+  const names = ['Log out', 'Logout', 'Sign out', 'Unsubscribe', 'Deactivate', 'Revoke'];
+  const e = env(names.map((n, i) => btn(n, i * 30)));
+  assert.deepEqual((await e.scan()).items.map((i) => i.risky), names.map(() => true));
+  const links = env([{}, { 'data-method': 'delete' }, { 'data-turbo-method': 'post' }, { 'data-remote': 'true' }]
+    .map((a, i) => h('a', { href: `/${i}`, ...a }, [0, i * 30, 50, 20], `L${i}`)));
+  assert.deepEqual((await links.scan()).items.map((i) => i.plain), [true, false, false, false]);
+  const dialog = h('div', { 'aria-modal': 'true', position: 'fixed' }, [200, 100, 600, 500], [btn('Yes', 300, 300)]);
+  const m = env([dialog]);
+  assert.equal((await m.run('point.state')).info.modal, undefined);
+  assert.match((await m.run('point.state', { modal: true })).info.modal, /^c\d+$/);
 });
 test('nearest: four directions, overlap preferred, nothing at the edge', () => {
   const { ctx } = env([]);

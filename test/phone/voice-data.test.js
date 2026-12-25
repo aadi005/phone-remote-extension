@@ -252,17 +252,17 @@ test('sendAgent: steps reach the matching run, result resolves once, one at a ti
   assert.deepEqual(got, [{ n: 1, kind: 'confirm', text: 'Confirm?' }]);
 });
 
-test('sendAgent: bad text, 100 s timeout, failed send and disconnect', async () => {
+test('sendAgent: bad text, 200 s timeout, failed send and disconnect', async () => {
   const h = await ready();
   for (const t of ['', '  ', null, 'x'.repeat(MAX_VOICE_CHARS + 1)]) assert.deepEqual(await h.session.sendAgent(t), { ok: false, error: 'bad_text' });
   const slow = h.session.sendAgent('go');
   let done = false;
   slow.then(() => { done = true; });
   // the laptop's pings keep the link alive while the run is silent
-  for (let i = 0; i < 9; i++) { h.advance(11_000); h.recv('pong', {}); }
+  for (let i = 0; i < 18; i++) { h.advance(11_000); h.recv('pong', {}); }
   await settle();
   assert.equal(done, false);
-  h.advance(1000);
+  h.advance(2000);
   assert.deepEqual(await slow, { ok: false, error: 'timeout' });
   h.sendOk = false;
   assert.deepEqual(await h.session.sendAgent('go'), { ok: false, error: 'disconnected' });

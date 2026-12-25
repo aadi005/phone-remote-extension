@@ -6,7 +6,7 @@ import { MIC_SETTLE_MS } from './voice-logic.js';
 
 const CONFIRM_MS = 25_000; // closes before the extension's 30 s, as a Cancel
 const ARM_MS = 600; // a tap aimed at what was under the sheet must not confirm
-const MAX_CARDS = 64;
+const MAX_CARDS = 160;
 const NO_REDRAW = ['disconnected', 'restricted_page', 'needs_permission']; // a redraw would only fail again
 
 function el(tag, cls, text) {

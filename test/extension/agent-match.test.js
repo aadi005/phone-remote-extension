@@ -48,7 +48,8 @@ test('risky, word guard and page path', () => {
     { label: 'B\u200buy' }, { label: 'Ｐｏｓｔ' }, { label: 'Publish' }, { label: 'Reply' }, { label: 'Comment' }, { label: 'Sub\u00adscribe' }]) {
     assert.equal(isRisky(it), true, it.label);
   }
-  assert.equal(isRisky({ label: 'Buyer guide' }), false);
+  for (const label of ['Log out', 'Logout', 'Sign out', 'Sign-out', 'Unsubscribe', 'Deactivate account', 'Revoke']) assert.equal(isRisky({ label }), true, label);
+  for (const label of ['Buyer guide', 'Sign in', 'Log in', 'Blog outline']) assert.equal(isRisky({ label }), false, label);
   assert.equal(unsaidWord('How to tie a tie!', 'search "how to tie a tie", please'), null);
   assert.equal(unsaidWord('tie evil.com', 'search tie'), 'evil');
   assert.equal(unsaidWord('!!!', 'type !!!'), '');

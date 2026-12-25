@@ -254,7 +254,7 @@ export function createController(deps) {
     if (s !== null) host.send(s);
   }
 
-  // The SW's step is the loop's full one: only the DataChannel fields go on. Steps are capped here; slot 64 is kept for
+  // The SW's step is the loop's full one: only the DataChannel fields go on. Steps are capped here; slot 160 is kept for
   // the final/error step. A tool name the model invented is left out.
   function relayAgent(m) {
     let p;

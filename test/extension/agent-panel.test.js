@@ -61,7 +61,7 @@ test('a panel failure at the start of a run leaves the phone result alone', asyn
   const id = { toJSON: () => { if (!serialised++) throw new Error('boom'); return 'p1'; } }; // startRun's copy fails
   const got = [];
   await handleAgent({ postMessage: (m) => got.push(m) }, { id, text: 'go' });
-  assert.deepEqual([got.at(-1).ok, got.at(-1).reply], [true, 'ok']);
+  assert.deepEqual([got.at(-1).ok, got.at(-1).reply], [true, 'ok (Now on: Shop — shop.test/p)']);
 });
 
 test('a run reaches the panel with full JSON, and the panel answers the confirm with its n', async () => {
@@ -93,7 +93,7 @@ test('a run reaches the panel with full JSON, and the panel answers the confirm 
 
   await until(() => panel.msgs.some((m) => m.kind === 'run' && m.run.done));
   const end = panel.msgs.findLast((m) => m.kind === 'run').run;
-  assert.deepEqual([end.ok, end.reply, end.provider, end.tokens], [true, 'done [redacted]', 'Gemini', { input: 14, output: 4 }]);
+  assert.deepEqual([end.ok, end.reply, end.provider, end.tokens], [true, 'done [redacted] (Now on: Shop — shop.test/p)', 'Gemini', { input: 14, output: 4 }]);
   assert.deepEqual(end.steps.map((s) => s.kind), ['model', 'call', 'confirm', 'result', 'final']);
   assert.equal(end.steps[3].result.clicked.label, 'Buy now');
   assert.equal(panel.msgs.filter((m) => m.kind === 'confirmed').length, 1);

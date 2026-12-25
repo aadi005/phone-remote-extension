@@ -17,7 +17,7 @@
   const CARD = 'li,article,[data-component-type],[data-asin],ytd-rich-item-renderer,ytd-video-renderer';
   const HEADING = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
   const titled = (n) => !!n && /title|heading/i.test(`${n.id} ${attr(n, 'class')}`);
-  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
+  const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|log[ -]?out|sign[ -]?out|unsubscribe|deactivate|revoke|submit|send|transfer|donate|post|publish|reply|comment|subscribe)\b/i;
   const MODAL = 'dialog:modal,[aria-modal="true"]';
   const SAMPLES = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]]; // centre first
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -130,6 +130,8 @@
       rect: { x: Math.round(rect.left + g.scrollX), y: Math.round(rect.top + g.scrollY), w: Math.round(rect.width), h: Math.round(rect.height) },
       inView: onScreen(rect),
       href: el.href ? String(el.href).slice(0, 300) : '',
+      // A link a click would follow in this tab: the only kind that may be opened by its URL when the click is ignored.
+      plain: el.matches('a[href]:not([download]):not([data-method]):not([data-turbo-method]):not([data-remote])') && /^(_self)?$/i.test(el.target || g.document.querySelector('base[target]')?.target || ''),
       search: isSearch(el),
       risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),
@@ -403,7 +405,19 @@
     if (!left && isSearch(el)) closeSuggestions(el); // an open suggestion list would cover the results
     return ok({ ...brief(el), submitted: true });
   }
+  // After an in-page navigation old items linger: wait for 300 ms without DOM changes and the tab's URL and title (2 s cap).
+  const quiet = ({ url, title }) => new Promise((done) => {
+    let last = Date.now();
+    const end = last + 2000, seen = new g.MutationObserver(() => { last = Date.now(); });
+    seen.observe(g.document, { subtree: true, childList: true, characterData: true });
+    (function check() {
+      const now = Date.now();
+      if (now < end && (now - last < 300 || g.location.href !== url || g.document.title !== title)) setTimeout(check, 50);
+      else { seen.disconnect(); done(); }
+    })();
+  });
   function handle(action, args) {
+    if (action === 'point.scan' && args?.settle) return quiet(args.settle).then(() => handle(action, {}));
     if (action === 'point.show') return show();
     if (action === 'point.move') return Object.hasOwn(DIRS, args.dir) ? move(args.dir) : fail('bad_dir');
     if (action === 'point.clear') { selected = null; hideRing(); return ok(); }
@@ -418,7 +432,8 @@
     }
     if (action === 'point.state') {
       const el = byId(selected);
-      return ok({ selected: el && !isPassword(el) ? describe(el) : null });
+      const modal = args?.modal && activeModal(collect().modals);
+      return ok({ selected: el && !isPassword(el) ? describe(el) : null, ...(modal && { modal: idOf(modal) }) });
     }
     if (action === 'point.select' || action === 'point.locate') {
       if (!isId(args.id)) return fail('bad_id');

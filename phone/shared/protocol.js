@@ -22,7 +22,7 @@ export const VOICE_ERRORS = Object.freeze(['bad_text', 'busy', 'rate_limited', '
 export const AGENT_TOOLS = Object.freeze(['list_clickables', 'find_clickable', 'list_results', 'move_selector', 'click_selected', 'type_text', 'navigate']);
 export const AGENT_STEP_KINDS = Object.freeze(['model', 'call', 'result', 'confirm', 'final', 'error']);
 export const AGENT_ERRORS = Object.freeze([...VOICE_ERRORS, 'stopped', 'max_steps', 'needs_permission', 'restricted_page']);
-export const MAX_AGENT_STEPS = 64;
+export const MAX_AGENT_STEPS = 160;
 export const MAX_AGENT_TEXT = 300; // step text and reply
 export const SPECIAL_KEYS = Object.freeze([
   'Enter', 'Backspace', 'Delete', 'Tab', 'ShiftTab',

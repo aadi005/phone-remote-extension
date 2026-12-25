@@ -1,13 +1,13 @@
 // The Point agent loop (docs/AGENT.md §6). Pure: providers, tools, validator and timers are passed in.
 // History is provider-neutral and sent whole on every chat() call. Never throws: resolves {ok, reply, steps, error?}.
-export const LIMITS = { llmCalls: 12, callsPerTurn: 3, toolCalls: 20, runMs: 90_000, chatMs: 30_000, retryMs: 1500, badStreak: 3 };
-const TURN_LIMIT = 'Only 3 tool calls per turn; this one was skipped.';
-const RUN_LIMIT = 'All 20 tool calls of this run are used; this one was skipped. Reply now.';
+export const LIMITS = { llmCalls: 25, callsPerTurn: 5, toolCalls: 50, runMs: 180_000, chatMs: 30_000, retryMs: 1500, badStreak: 3 };
+const TURN_LIMIT = `Only ${LIMITS.callsPerTurn} tool calls per turn; this one was skipped.`;
+const RUN_LIMIT = `All ${LIMITS.toolCalls} tool calls of this run are used; this one was skipped. Reply now.`;
 const MALFORMED = 'Your last tool call was malformed. Call a listed tool with a JSON object, or reply.';
 
 // providers: [{label, chat({messages, tools, system, signal})}], the chosen one first, then an optional fallback.
-// goal() -> the first user message. execute(name, args, {emit, signal}) -> tool result. signal: the Stop button.
-export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, signal, timers = globalThis }) {
+// where() -> a note on the final page, appended to the reply. goal() -> the first user message. execute(name, args, {emit, signal, turn}) -> tool result. signal: the Stop button.
+export async function runAgent({ providers, system, goal, tools, validate, execute, overloaded, onStep = () => {}, onError = () => {}, where, signal, timers = globalThis }) {
   const run = new AbortController();
   const abort = (why) => run.abort(why);
   const onStop = () => abort('stopped');
@@ -32,7 +32,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
   const fail = (error) => finish(false, '', error);
 
   let at = 0, llmCalls = 0, toolCalls = 0, bad = 0;
-  // One model turn. On overload: wait, retry once, then use the other provider for the rest of the run.
+  // One model turn. On overload: wait, retry once. Any provider failure: use the other provider for the rest of the run.
   async function turn(messages) {
     let retried = false;
     for (;;) {
@@ -41,8 +41,8 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
       try {
         return await live(() => providers[at].chat({ messages: [...messages], tools, system, signal: AbortSignal.any([run.signal, AbortSignal.timeout(LIMITS.chatMs)]) }));
       } catch (e) {
-        if (run.signal.aborted || !overloaded(String(e?.message ?? e))) throw e;
-        if (!retried) {
+        if (run.signal.aborted) throw e;
+        if (!retried && overloaded(String(e?.message ?? e))) {
           retried = true;
           let wait;
           try { await live(() => new Promise((r) => { wait = timers.setTimeout(r, LIMITS.retryMs); })); } finally { timers.clearTimeout(wait); }
@@ -59,7 +59,10 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
       const { text = '', calls = [], raw } = res;
       if (!calls.length) {
         const reply = text.trim(), via = at ? `(via ${providers[at].label}) ` : '';
-        return reply ? finish(true, via + reply) : fail('invalid_output');
+        if (!reply) return fail('invalid_output');
+        let end = '';
+        try { if (where) end = await live(where); } catch (e) { if (run.signal.aborted) throw e; }
+        return finish(true, (via + reply).slice(0, 300 - end.length) + end);
       }
       emit({ kind: 'model', text });
       // A nameless call cannot be echoed back to a provider: drop the turn and say so instead.
@@ -78,7 +81,7 @@ export async function runAgent({ providers, system, goal, tools, validate, execu
         toolCalls++;
         emit({ kind: 'call', tool: c.name, args: c.args, text: c.argsError ?? JSON.stringify(c.args ?? {}) });
         const invalid = c.argsError ? `Invalid arguments for ${c.name}: ${c.argsError}.` : validate(c.name, c.args);
-        const result = invalid ? { ok: false, error: invalid } : await live(() => execute(c.name, c.args, { emit, signal: run.signal }));
+        const result = invalid ? { ok: false, error: invalid } : await live(() => execute(c.name, c.args, { emit, signal: run.signal, turn: llmCalls }));
         report(result);
         bad = invalid ? bad + 1 : 0;
         if (bad >= LIMITS.badStreak) return fail('invalid_output');

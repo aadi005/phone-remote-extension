@@ -59,10 +59,9 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
     const saved = cleanVoiceSettings((await chromeApi.storage.local.get('voice')).voice);
     const settings = saved.ok ? saved.value : {};
     const { provider, model } = settings;
-    if (!settings[`${provider}Key`]) return done({ error: 'no_key' });
     keys = [settings.geminiKey, settings.openrouterKey].filter(Boolean);
-    // The saved model belongs to the chosen provider; the fallback uses its own default.
-    const providers = [provider, provider === 'gemini' ? 'openrouter' : 'gemini'].filter((name) => settings[`${name}Key`]).map((name) => ({
+    // The agent asks DeepSeek first whatever Voice uses; the saved model applies only to the provider it was saved for.
+    const providers = ['openrouter', 'gemini'].filter((name) => settings[`${name}Key`]).map((name) => ({
       label: PROVIDER[name].label,
       model: (name === provider && model) || PROVIDER[name].model,
       chat: async (req) => {
@@ -76,6 +75,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
         return res;
       },
     }));
+    if (!providers.length) return done({ error: 'no_key' });
     try { shown = startRun(clean({ id, goal: goalText, provider: providers[0].label, model: providers[0].model })); } catch { /* panel only */ }
 
     // The goal is for the tab that is active now; every page action of this run goes to it.
@@ -94,6 +94,12 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       return route({ ...cmd, tabId }, chromeApi);
     };
     const ctx = { route: send, tabs, tabId, request: goalText, ...(deps.settle && { settle: deps.settle }) };
+    // A real navigation of the bound tab, for a link whose click the page ignored.
+    ctx.go = async (url, from) => {
+      const now = await tabs.get();
+      if (signal.aborted || !now?.active || now.url !== from) return false; // the page moved on by itself
+      return chromeApi.tabs.update(tabId, { url }).then(() => true, () => false);
+    };
     // Watch one press. -> (from, href, land): undefined (stay), {tab} (the run is now bound to it) or {closed} (it went
     // away first). Followed only when it is the one tab the press opened, in front, in the same window, on a host we
     // have access to and, for a link, on the link's host. land(get) waits for it to load; null when it is gone.
@@ -103,13 +109,14 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
       chromeApi.tabs.onCreated?.addListener(onCreated);
       return async (from, href, land) => {
         chromeApi.tabs.onCreated?.removeListener(onCreated);
-        if (!from || opened.length !== 1) return; // two or more: which one the press meant is a guess
+        const stay = opened.length ? { opened: true } : undefined; // a press that opened a tab is never repeated
+        if (!from || opened.length !== 1) return stay; // two or more: which one the press meant is a guess
         const [newId] = opened;
         const t = await land(() => chromeApi.tabs.get(newId).catch(() => null));
         if (!t) return { closed: true };
         const url = t.url || t.pendingUrl; // the page whose title and path would be reported
         if (!t.active || t.windowId !== from.windowId || t.incognito || isRestricted(url) || !(await hasAccess({ url }, chromeApi))
-          || (href && site(href) !== site(url))) return;
+          || (href && site(href) !== site(url))) return stay;
         ctx.tabId = tabId = newId;
         return { tab: t };
       };
@@ -117,6 +124,7 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
 
     const execute = (name, args, run) => {
       signal = run.signal;
+      ctx.turn = run.turn;
       ctx.confirm = (question) => new Promise((resolve) => {
         const n = run.emit({ kind: 'confirm', tool: name, args: question, text: `Confirm ${question.action}: ${question.label}` });
         if (!(n < MAX_AGENT_STEPS)) return resolve(false); // offscreen drops this step: the phone cannot see it
@@ -136,10 +144,16 @@ export async function handleAgent(port, { id, text } = {}, deps = {}) {
         selected: item && { id: item.id, role: item.role, label: scrub(item.label) }, earlier: memory.get(tabId) });
     };
 
+    // The true end of the run, told to the user whatever the model claims.
+    const where = async () => {
+      const end = await tabs.get();
+      return end ? ` (Now on: ${scrub(end.title, 35)} — ${pagePath(end.url).slice(0, 50)})` : ''; // under 100: the model has 200
+    };
+
     let cause;
-    const result = await runAgent({ onError: (e) => { cause = e; }, providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
+    const result = await runAgent({ where, onError: (e) => { cause = e; }, providers, system: SYSTEM_PROMPT, goal, tools: TOOLS, validate: validateCall, execute, overloaded,
       signal: stop.signal, timers, onStep: (step) => post({ kind: 'agent-step', step }) });
-    memory.set(tabId, [...(memory.get(tabId) ?? []), { goal: goalText, reply: scrub(keys.reduce(redact, result.reply || `failed: ${result.error}`), 200) }].slice(-3));
+    memory.set(tabId, [...(memory.get(tabId) ?? []), { goal: goalText, reply: scrub(keys.reduce(redact, result.reply || `failed: ${result.error}`), 300) }].slice(-3));
     if (result.ok) store((s) => s?.remove?.('agentLastError'));
     else if (cause !== undefined) note(result.error, cause);
     done(result);

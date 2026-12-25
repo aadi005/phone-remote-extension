@@ -46,7 +46,7 @@ it is loaded from. The signaling Worker allowlists that id (`ALLOWED_EXTENSION_I
 
 ## Agent (Point tab)
 
-An LLM (Gemini, DeepSeek as fallback) controls the current tab. It runs in a loop with the full history of the run:
+An LLM (DeepSeek through OpenRouter, Gemini as fallback or with only a Gemini key) controls the current tab. It runs in a loop with the full history of the run:
 it calls a page tool, reads the result and decides the next step. Every step is shown on the phone and in the side
 panel. Risky clicks (buy, delete, send, ...) wait for your Confirm. Design: [docs/AGENT.md](docs/AGENT.md).
 
@@ -112,7 +112,7 @@ overwrites a key you saved. Edit `.env`, run `npm run build:unpacked` and reload
 while the stored key is still the one the file put there). **Clear** on the options page sticks.
 
 **Privacy.** Speech is turned into text by your phone's browser (Google or Apple may process the audio). Only the
-command text, plus the titles and site names (not URLs) of the tabs in your current window so "open the YouTube tab" works, goes to the AI provider you picked; on Gemini's free tier Google may use it to improve its products.
+command text, plus the titles and site names (not URLs) of the tabs in your current window so "open the YouTube tab" works, goes to the AI provider you picked. The agent (Point tab) sends your goal, page titles, paths and item labels to OpenRouter (DeepSeek) when its key is saved, else to Gemini, whichever you picked for Voice. On Gemini's free tier Google may use it to improve its products.
 Keys stay in Chrome's local storage on your computer: they are never sent to the phone, never logged and never
 part of this repository. Design: [docs/VOICE.md](docs/VOICE.md). Benchmark of both models:
 [docs/RESULTS.md](docs/RESULTS.md).
