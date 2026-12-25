@@ -215,10 +215,11 @@ async function retryTrusted(tab, action, point, api) {
   return c;
 }
 
-export async function route({ action, args }, chromeApi = globalThis.chrome) {
+// tabId (optional): act on that tab instead of picking one (the Point agent stays on the tab its goal started in).
+export async function route({ action, args, tabId }, chromeApi = globalThis.chrome) {
   try {
     if (isTabAction(action)) return await routeTabAction({ action, args }, chromeApi); // T18: SW-only, no content script
-    const tab = await pickTarget(action, chromeApi);
+    const tab = tabId === undefined ? await pickTarget(action, chromeApi) : await chromeApi.tabs.get(tabId).catch(() => null);
     if (!tab || tab.id == null) return { ok: false, error: 'no_media' };
     if (isRestrictedUrl(tab.url)) return { ok: false, error: 'restricted_page' };
     const strategy = frameStrategy(action);

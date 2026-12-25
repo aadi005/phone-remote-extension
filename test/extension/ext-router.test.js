@@ -349,3 +349,14 @@ test('route point.click: a missing content script is injected, then clicked once
   assert.ok(c.calls.some((x) => x.inject?.files?.includes('content/point.js')));
   assert.equal(n, 2);
 });
+
+test('route: a given tabId wins over the active tab; a closed tab is no_media', async () => {
+  const sent = [];
+  const api = { tabs: {
+    get: async (id) => { if (id !== 7) throw new Error('No tab'); return { id: 7, url: 'https://a.test/' }; },
+    query: async () => assert.fail('must not pick a tab'), sendMessage: async (id) => { sent.push(id); return { ok: true }; },
+  } };
+  assert.equal((await route({ action: 'point.state', args: {}, tabId: 7 }, api)).ok, true);
+  assert.deepEqual(await route({ action: 'point.state', args: {}, tabId: 8 }, api), { ok: false, error: 'no_media' });
+  assert.deepEqual(sent, [7]);
+});

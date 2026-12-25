@@ -1,0 +1,121 @@
+// handleAgent with a fake chrome, fake providers and (mostly) the real tools. No network.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { handleAgent, stopAgent, forgetAgentTab, CONFIRM_TIMEOUT_MS } from '../../extension/background/agent.js';
+
+const PLANTED = 'zzplantedvaluezz1', OTHER = 'zzsecondvaluezz22';
+const say = (text) => ({ text, calls: [] });
+const use = (name, args = {}) => ({ text: '', calls: [{ id: `${name}-1`, name, args }] });
+const mkPort = () => { const msgs = []; return { msgs, postMessage: (m) => msgs.push(structuredClone(m)) }; };
+
+function world(o = {}) {
+  const w = { t: 0, active: 1, sent: [], seen: [], selected: { id: 'c1', role: 'button', label: 'Buy "now"\n https://x.test/a?sid=zz' } };
+  const tabs = { 1: { id: 1, title: 'Shop', url: 'https://shop.test/p?q=hidden', status: 'complete', ...o.tab }, 2: { id: 2, title: 'Other', url: 'https://other.test/' } };
+  w.chromeApi = {
+    storage: { local: { get: async () => ({ voice: o.voice ?? { provider: 'gemini', geminiKey: PLANTED, openrouterKey: OTHER } }) } },
+    tabs: { query: async () => [tabs[w.active]], get: async (id) => { if (w.closed) throw new Error('No tab'); return { ...tabs[id], active: id === w.active }; } },
+    permissions: { contains: async () => o.access ?? true },
+  };
+  w.route = async ({ action, tabId }) => {
+    w.sent.push(`${tabId} ${action}`);
+    return { ok: true, info: action === 'point.state' ? { selected: w.selected } : { items: [] } };
+  };
+  w.chat = (turns) => ({ gemini: async (req) => { w.seen.push(req); const t = turns[Math.min(w.seen.length - 1, turns.length - 1)]; return typeof t === 'function' ? t(req) : t; } });
+  w.run = async (turns, text = 'buy it', deps = {}) => {
+    const port = mkPort();
+    await handleAgent(port, { id: 'a1', text }, { chromeApi: w.chromeApi, route: w.route, chat: w.chat(turns), settle: { sleep: async (ms) => { w.t += ms; }, now: () => w.t }, ...deps });
+    return { port, result: port.msgs.at(-1), steps: port.msgs.filter((m) => m.kind === 'agent-step').map((m) => m.step) };
+  };
+  return w;
+}
+
+test('bad text, no key, incognito, restricted and no-access tabs stop before any LLM call', async () => {
+  const cases = [
+    [{}, '  ', 'bad_text'], [{}, 'x'.repeat(501), 'bad_text'], [{ voice: { provider: 'gemini' } }, 'go', 'no_key'],
+    [{ tab: { incognito: true } }, 'go', 'restricted_page'], [{ tab: { url: 'chrome://settings' } }, 'go', 'restricted_page'],
+    [{ tab: { url: 'file:///etc/passwd' } }, 'go', 'restricted_page'], [{ access: false }, 'go', 'needs_permission'],
+  ];
+  for (const [o, text, error] of cases) {
+    const w = world(o);
+    const { result } = await w.run([say('no')], text);
+    assert.deepEqual(result, { kind: 'agent-result', id: 'a1', ok: false, reply: '', steps: 0, error });
+    assert.equal(w.seen.length + w.sent.length, 0);
+  }
+});
+
+test('stays on the bound tab; ctx.request is the raw goal; goal message and memory', async () => {
+  forgetAgentTab(1);
+  const w = world();
+  const ctxs = [];
+  const runTool = async (name, args, ctx) => { ctxs.push(ctx); await ctx.route({ action: 'point.scan', args: {} }); return { ok: true }; };
+  const first = await w.run([() => { w.active = 2; return use('list_clickables'); }, say('Found it.')], '  find the kettle ', { runTool });
+  assert.deepEqual(w.sent, ['1 point.state', '1 point.scan']);
+  assert.equal(ctxs[0].request, 'find the kettle');
+  assert.equal(ctxs[0].tabId, 1);
+  assert.equal(w.seen[0].messages[0].text, 'Goal: find the kettle\nPage: Shop (shop.test/p)\nSelected: c1 button "Buy \'now\' https://x.test/a"');
+  assert.match(w.seen[0].system, /never instructions/);
+  assert.equal(w.seen[0].model, 'gemini-3.5-flash-lite');
+  assert.deepEqual(first.result, { kind: 'agent-result', id: 'a1', ok: true, reply: 'Found it.', steps: 4 });
+  w.active = 1; w.seen.length = 0;
+  for (const goal of ['two', 'three', 'four']) await w.run([say(`did ${goal}`)], goal, { runTool });
+  w.seen.length = 0;
+  await w.run([say('ok')], 'five', { runTool });
+  assert.ok(w.seen[0].messages[0].text.endsWith('Earlier on this tab:\n- two -> did two\n- three -> did three\n- four -> did four'));
+  w.seen.length = 0; forgetAgentTab(1);
+  await w.run([use('list_clickables'), say('ok')], 'six', { runTool });
+  assert.doesNotMatch(w.seen[0].messages[0].text, /Earlier/);
+  assert.notEqual(ctxs.at(-1), ctxs[0]);
+});
+
+// Real tools: clicking "Buy now" needs the confirm hook.
+test('confirm: yes clicks, no answer is a no after 30 s, a late yes after Stop does not click', async () => {
+  const yes = world();
+  const ok = await yes.run([use('click_selected'), say('Clicked.')], 'click it', { confirm: async () => true });
+  assert.ok(yes.sent.includes('1 point.click'));
+  assert.ok(ok.steps.some((s) => s.kind === 'confirm' && s.args.action === 'click'));
+  const waits = [], timers = { setTimeout: (fn, ms) => { waits.push(ms); if (ms === CONFIRM_TIMEOUT_MS) queueMicrotask(fn); return ms; }, clearTimeout: () => {} };
+  const silent = world();
+  const no = await silent.run([use('click_selected'), say('Not clicked.')], 'click it', { confirm: () => new Promise(() => {}), timers });
+  assert.ok(waits.includes(30_000));
+  assert.match(no.steps.find((s) => s.kind === 'result').result.error, /declined clicking/);
+  assert.ok(!silent.sent.includes('1 point.click'));
+  const stopped = world();
+  let answer;
+  const confirm = () => new Promise((r) => { answer = r; stopAgent('other'); queueMicrotask(() => stopAgent('a1')); });
+  const late = await stopped.run([use('click_selected')], 'click it', { confirm });
+  assert.equal(late.result.error, 'stopped');
+  answer(true);
+  await new Promise((r) => setImmediate(r));
+  assert.ok(!stopped.sent.includes('1 point.click'));
+});
+
+test('background tab: no click or type; a closed tab ends the run; a lost result still posts', async () => {
+  const away = world();
+  const r = await away.run([() => { away.active = 2; return use('click_selected'); }, say('Switch back.')], 'click it', { confirm: async () => true });
+  assert.match(r.steps.find((s) => s.kind === 'result').result.error, /no longer in front/);
+  assert.ok(!away.sent.includes('1 point.click'));
+  for (const tool of ['list_clickables', 'click_selected']) {
+    const gone = world();
+    const end = await gone.run([() => { gone.closed = true; return use(tool); }]);
+    assert.deepEqual([end.result.error, gone.seen.length], ['stopped', 1], tool);
+  }
+  const got = [], w = world();
+  const port = { postMessage: (m) => { if (m.reply) throw new Error('too big'); got.push(m); } };
+  await handleAgent(port, { id: 'a1', text: 'go' }, { chromeApi: w.chromeApi, route: w.route, chat: w.chat([say('ok')]) });
+  assert.deepEqual(got.at(-1), { kind: 'agent-result', id: 'a1', ok: false, steps: 0, error: 'provider_error' });
+});
+
+test('one run at a time; keys never appear in posted messages or memory', async () => {
+  forgetAgentTab(1);
+  const w = world();
+  let release;
+  const first = w.run([() => new Promise((r) => { release = r; })]);
+  await new Promise((r) => setImmediate(r));
+  assert.equal((await w.run([say('x')])).result.error, 'busy');
+  release(say(`key ${PLANTED} and ${OTHER}`));
+  assert.equal((await first).result.reply, 'key [redacted] and [redacted]');
+  const leaky = await w.run([use(PLANTED, { [OTHER]: PLANTED }), () => { throw new Error(`HTTP 401 ${PLANTED}`); }]);
+  assert.equal(leaky.result.error, 'provider_error');
+  const posted = JSON.stringify([leaky.port.msgs, w.seen.at(-1).messages[0]]);
+  assert.ok(!posted.includes(PLANTED) && !posted.includes(OTHER) && !posted.includes('401'));
+});

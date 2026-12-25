@@ -166,6 +166,8 @@ Error strings (exact, built in `tools.js`):
   calls → final; for each call (max 3): validate, run, emit call + result, append the tool turn. Three invalid
   calls in a row end the run with `invalid_output` (the error goes back to the model as the tool result: the
   session-2 "retry with the error" rule).
+- A malformed (nameless) call is not echoed back and counts as invalid. Calls over a limit are "skipped".
+- `handleAgent` stays on the goal's tab: no click or type while it is in the background; closing it gives `stopped`.
 - **Fallback** (Voice's `overloaded()`): on 429/503/overload wait 1.5 s and retry once; then switch to the other
   provider for the rest of the run if its key is saved; the reply starts with "(via DeepSeek)"/"(via Gemini)".
 - **Goal message:** `Goal`, `Page: <title> (<host><path>)`, `Selected: c17 link "…" | none`, `Earlier on this tab:
@@ -191,6 +193,8 @@ Error strings (exact, built in `tools.js`):
   3-step chain with full history checked on each call, invalid-call streak, 12-step cap, stop, timeout,
   fallback, keys never in steps.
 - **P6 `feat/agent-relay`:** protocol `agent*` types, controller relay + limiter, session port kinds, confirm.
+  TODO: cap steps at 64 at the DataChannel boundary (the loop does not; keep the last one for final/error).
+  TODO: keep the run's provider error on the laptop as `agentLastError`.
 - **P7a `refactor/phone-mic`:** move mic code into `phone/mic.js`, behaviour unchanged.
 - **P7b `feat/agent-phone`:** goal box + mic, step cards, Stop, Confirm/Cancel sheet.
 - **P8 `feat/agent-sidepanel`:** side panel (live steps, Confirm, Copy as Markdown), popup button, panel port.

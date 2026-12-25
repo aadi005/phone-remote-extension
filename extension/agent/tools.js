@@ -64,7 +64,7 @@ class ToolError extends Error {}
 const stop = (message) => { throw new ToolError(message); };
 
 // Page text that may reach the model: URLs inside it lose their query and hash, then it is cut.
-const scrub = (s, n = 80) => cut(String(s ?? '').replace(/((?:https?:\/\/|www\.|[^\s?#/]*\/)[^\s?#]*)[?#]\S*/gi, '$1'), n);
+export const scrub = (s, n = 80) => cut(String(s ?? '').replace(/((?:https?:\/\/|www\.|[^\s?#/]*\/)[^\s?#]*)[?#]\S*/gi, '$1'), n);
 const quoted = (s) => scrub(s).replaceAll('"', "'"); // a label must not close the quotes around it
 const view = (it) => ({ id: it.id, role: it.role, label: scrub(it.label), region: it.region, in_view: !!it.inView });
 const short = ({ id, label }) => ({ id, label: scrub(label) });
@@ -80,6 +80,7 @@ function unwrap(ctx, r, args = {}) {
   if (r?.info === 'not_field' || r?.error === 'no_focused_field') stop(`${ctx.current} ("${ctx.label}") is not a text field. Call find_clickable with role "textbox" first.`);
   if (r?.info === 'no_items') stop('There are no clickable items on this page.');
   if (r?.error === 'needs_permission' || r?.error === 'no_receiver') stop('No access to this site. Tell the user: on the laptop, click the extension icon and choose "Enable on all sites".');
+  if (r?.error === 'background_tab') stop('The tab is no longer in front; tell the user to switch back to it.');
   if (r?.error === 'restricted_page') stop('This page (browser or Web Store page) cannot be controlled.');
   if (r?.error === 'no_media') stop('There is no active tab to control. Tell the user to open a web page.');
   stop(CHANGED); // no reply: the page went away under the command
