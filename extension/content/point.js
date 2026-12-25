@@ -6,20 +6,21 @@
   const PR = g.PR;
   if (!PR || PR.point || !PR.isTop) return;
 
+  const ROLES = ['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio', 'switch', 'searchbox', 'combobox', 'textbox'];
   const NATIVE = 'a[href],button,input,select,textarea,summary,[contenteditable]:not([contenteditable="false"]),'
-    + ['button', 'link', 'tab', 'menuitem', 'option', 'checkbox', 'radio', 'switch', 'searchbox', 'combobox', 'textbox'].map((r) => `[role="${r}"]`).join(',');
+    + ROLES.map((r) => `[role="${r}"]`).join(',');
   const WEAK = '[onclick],[tabindex]:not([tabindex^="-"])'; // may be a whole container: never hides real controls inside it
   const ENTRY = 'input:not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select,'
     + '[contenteditable]:not([contenteditable="false"])'; // holds a value
   const FIELD = `${ENTRY},[role="textbox"],[role="searchbox"],[role="combobox"]`;
+  const SUBMIT = 'button[type=submit],input[type=submit],input[type=image],button:not([type])';
   const CARD = 'li,article,[data-component-type],[data-asin],ytd-rich-item-renderer,ytd-video-renderer';
   const RISKY = /\b(buy|pay|purchase|place (your )?order|checkout|check out|delete|remove|submit|send|transfer|donate)\b/i;
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const MAX = 400;
   const ids = new WeakMap(); // element -> 'c12'
   const refs = new Map(); // 'c12' -> WeakRef
-  let lastId = 0;
-  let selected = null; // id
+  let lastId = 0, selected = null; // selected: id
   const tag = (el) => String(el.tagName).toLowerCase();
   const attr = (el, n) => el.getAttribute(n) || '';
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -32,21 +33,27 @@
     return id;
   }
   const byId = (id) => { const el = refs.get(id)?.deref(); return el && el.isConnected ? el : null; };
+  const labelledBy = (el) => attr(el, 'aria-labelledby').split(/\s+/).map((i) => i && el.getRootNode().getElementById?.(i))
+    .filter((n) => n && !n.matches(FIELD)).map((n) => n.textContent).join(' ');
   // Accessible name. Never a field's value or typed content (innerText of textarea/contenteditable is the value).
   function label(el) {
-    const by = attr(el, 'aria-labelledby').split(/\s+/).map((i) => i && el.getRootNode().getElementById?.(i))
-      .filter((n) => n && !n.matches(FIELD)).map((n) => n.textContent).join(' ');
     const caption = tag(el) === 'input' && /^(submit|button|reset)$/i.test(el.type); // value of a button input is its caption
-    const tries = [attr(el, 'aria-label'), by, el.matches(FIELD) ? '' : el.innerText, caption ? el.value || el.type : '',
+    const tries = [attr(el, 'aria-label'), labelledBy(el), el.matches(FIELD) ? '' : el.innerText, caption ? el.value || el.type : '',
       attr(el, 'title'), attr(el, 'alt') || el.querySelector?.('img[alt]')?.getAttribute('alt'), attr(el, 'placeholder'), attr(el, 'name')];
     return tries.map(clean).find(Boolean) || '';
   }
+  // Needs a human confirm: ANY name source reads risky (aria-label must not hide "Place order"), or it submits a password form.
+  function isRisky(el) {
+    const names = [attr(el, 'aria-label'), labelledBy(el), attr(el, 'title'), attr(el, 'alt') || el.querySelector?.('img[alt]')?.getAttribute('alt'),
+      ...(el.matches(ENTRY) ? [] : [label(el), el.innerText, el.value])]; // never read what a field holds
+    return RISKY.test(names.filter(Boolean).join(' | ').replace(/\s+/g, ' '))
+      || (el.matches(SUBMIT) && !!(el.form || el.closest?.('form'))?.querySelector('input[type=password]'));
+  }
   function role(el) {
-    const r = attr(el, 'role');
-    if (r) return r;
+    const r = attr(el, 'role').trim().split(/\s+/)[0]; // page text: only a known role may pass through
+    if (ROLES.includes(r)) return r;
     const t = tag(el);
-    if (t === 'a') return 'link';
-    if (t === 'select') return 'combobox';
+    if (t === 'a' || t === 'select') return t === 'a' ? 'link' : 'combobox';
     if (t === 'input') {
       const type = String(el.type).toLowerCase();
       if (/^(checkbox|radio)$/.test(type)) return type;
@@ -55,11 +62,9 @@
     }
     return t === 'textarea' || el.isContentEditable ? 'textbox' : 'button';
   }
-  const LANDMARK = { header: 'nav', nav: 'nav', banner: 'nav', navigation: 'nav', aside: 'side', complementary: 'side', footer: 'footer', contentinfo: 'footer', main: 'main' };
-  function region(el) {
-    const hit = up(el, (n) => LANDMARK[tag(n)] || LANDMARK[attr(n, 'role')]);
-    return hit ? LANDMARK[tag(hit)] || LANDMARK[attr(hit, 'role')] : 'other';
-  }
+  const LANDMARK = { __proto__: null, header: 'nav', nav: 'nav', banner: 'nav', navigation: 'nav', aside: 'side', complementary: 'side', footer: 'footer', contentinfo: 'footer', main: 'main' };
+  const landmark = (n) => LANDMARK[tag(n)] || LANDMARK[attr(n, 'role')];
+  const region = (el) => { const hit = up(el, landmark); return hit ? landmark(hit) : 'other'; };
   const isAd = (el, sponsored) => !!up(el, (n) => String(n.id).startsWith('ad-') || attr(n, 'class').includes('ad-slot')
     || tag(n) === 'ytd-ad-slot-renderer' || sponsored.has(n));
   const visible = (el, r) => r.width > 0 && r.height > 0 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
@@ -70,8 +75,7 @@
   function collect() {
     const found = new Map(); // el -> rect
     const sponsored = new Set();
-    let frames = 0;
-    let hasMain = false;
+    let frames = 0, hasMain = false;
     const walk = (root) => {
       for (const el of root.querySelectorAll('*')) {
         const t = tag(el);
@@ -113,37 +117,31 @@
       rect: { x: Math.round(rect.left + g.scrollX), y: Math.round(rect.top + g.scrollY), w: Math.round(rect.width), h: Math.round(rect.height) },
       inView: onScreen(rect),
       href: el.href ? String(el.href).slice(0, 300) : '',
-      heading: !!(el.closest?.('h1,h2,h3,h4') || el.querySelector?.('h1,h2,h3,h4') || /title|heading/i.test(`${el.id} ${attr(el, 'class')}`)),
       search: el.matches(FIELD) && (el.type === 'search' || /^(searchbox|combobox)$/.test(attr(el, 'role'))
         || /^(q|search_query)$/.test(attr(el, 'name')) || /search/i.test(attr(el, 'placeholder'))),
+      risky: isRisky(el),
       secret_submit: !!form?.querySelector('input[type=password]'),
     };
   }
   const brief = (el) => ({ id: idOf(el), role: role(el), label: label(el).slice(0, 60) });
-  // ---- geometry (pure) ----
-  // cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> the best candidate or null
+  // D-pad geometry (pure). cur, cands[i]: {rect:{left, top, width, height}} in one coordinate system. -> the best candidate or null
   function nearest(cur, cands, dir) {
     const [dx, dy] = DIRS[dir];
     const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2];
     const [cx, cy] = mid(cur.rect);
-    let best = null;
-    let bestScore = Infinity;
+    let best = null, bestScore = Infinity;
     for (const c of cands) {
       const [x, y] = mid(c.rect);
       const along = (x - cx) * dx + (y - cy) * dy;
       if (along < 4) continue;
-      const a = cur.rect;
-      const b = c.rect;
+      const [a, b] = [cur.rect, c.rect];
       const overlap = dx ? b.top < a.top + a.height && a.top < b.top + b.height : b.left < a.left + a.width && a.left < b.left + b.width;
       const score = along + (overlap ? 0 : 2 * Math.abs(dx ? y - cy : x - cx));
       if (score < bestScore) { best = c; bestScore = score; }
     }
     return best;
   }
-  // ---- ring ----
-  let host = null;
-  let box = null;
-  let tick = null;
+  let host = null, box = null, tick = null;
   function hideRing() {
     if (tick !== null) { clearInterval(tick); tick = null; }
     if (box) box.style.display = 'none';
@@ -157,17 +155,16 @@
   function showRing() {
     if (!host) {
       host = g.document.createElement('div');
+      for (const [k, v] of [['all', 'initial'], ['display', 'block'], ['position', 'fixed']]) host.style.setProperty(k, v, 'important');
       box = g.document.createElement('div');
       box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:3px solid #ff3d00;border-radius:6px;box-shadow:0 0 0 2px #fff';
       host.attachShadow({ mode: 'closed' }).appendChild(box);
-      g.addEventListener('scroll', () => { if (tick !== null) drawRing(); }, { capture: true, passive: true });
-      g.addEventListener('resize', () => { if (tick !== null) drawRing(); });
+      for (const t of ['scroll', 'resize']) g.addEventListener(t, () => { if (tick !== null) drawRing(); }, { capture: true, passive: true });
     }
     if (!host.isConnected) g.document.documentElement.appendChild(host);
     if (tick === null) tick = setInterval(drawRing, 250); // layout shifts and removed elements
     drawRing();
   }
-  // ---- actions ----
   const fail = (info, error = 'unsupported') => ({ ok: false, error, info });
   const ok = (info) => ({ ok: true, info });
   const reveal = (el) => { if (!onScreen(el.getBoundingClientRect())) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); };
@@ -214,8 +211,8 @@
   // The button that submits this field. Never a risky or password-form one: that needs the confirm step.
   function submitButton(el) {
     if (el.form?.querySelector('input[type=password]')) return null;
-    const safe = (b) => b && !RISKY.test(label(b)) ? b : null;
-    const own = safe(el.form?.querySelector('button[type=submit],input[type=submit],input[type=image],button:not([type])'));
+    const safe = (b) => b && !isRisky(b) ? b : null;
+    const own = safe(el.form?.querySelector(SUBMIT));
     if (own) return own;
     for (let p = parentOf(el), i = 0; p && i < 4; p = parentOf(p), i++) {
       const hit = [...p.querySelectorAll('button,[role="button"],input[type=submit]')].find((b) => /search/i.test(label(b)) && safe(b));
@@ -223,12 +220,10 @@
     }
     return null;
   }
-  const sleepOrLeave = (ms) => new Promise((done) => { setTimeout(done, ms); g.addEventListener('pagehide', done, { once: true }); });
-
   async function type(el, { text, submit }) {
     if (isPassword(el)) return fail('password');
     const kind = PR.keyboard?.fieldKind(el);
-    if (!kind) return fail('not_field');
+    if (!kind || (submit && kind !== 'input')) return fail('not_field'); // Enter in a multi-line field is a newline, not a submit
     reveal(el);
     el.focus({ preventScroll: true });
     if (PR.keyboard.deepActive() !== el) return fail('not_field'); // never type into whatever else has the focus
@@ -240,12 +235,17 @@
     const url = g.location.href;
     let formSent = false; // the form took the Enter: clicking its button too would submit twice
     const onSubmit = () => { formSent = true; };
+    let left = false, wake; // left = unloading: never click a button on a page that is on its way out
+    const onLeave = () => { left = true; wake?.(); };
     el.form?.addEventListener('submit', onSubmit, { once: true });
+    g.addEventListener('pagehide', onLeave);
     const sent = PR.keyboard.handle('key.special', { key: 'Enter', count: 1, _pick: true });
-    if (sent !== PR.SKIP && !sent.ok) return sent;
-    await sleepOrLeave(1500);
+    const failed = sent !== PR.SKIP && !sent.ok;
+    if (!failed && !left) await new Promise((done) => { wake = done; setTimeout(done, 1500); });
     el.form?.removeEventListener('submit', onSubmit);
-    if (!formSent && g.location.href === url) { const b = submitButton(el); if (b) click(b); }
+    g.removeEventListener('pagehide', onLeave);
+    if (failed) return sent;
+    if (!formSent && !left && g.location.href === url) { const b = submitButton(el); if (b) click(b); }
     return ok({ ...brief(el), submitted: true });
   }
   function handle(action, args) {
