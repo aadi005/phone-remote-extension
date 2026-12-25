@@ -59,9 +59,13 @@ export async function chat({ messages, tools, system, model, key, signal, fetchI
   const data = await postJSON('gemini', `${BASE}${encodeURIComponent(model)}:generateContent`, init, key, fetchImpl);
   if (data?.error) throw bodyError('gemini', data.error, key);
   const cand = data?.candidates?.[0];
+  const step = messages.filter((m) => m.role === 'assistant').length + 1;
+  // A malformed call goes back to the model as a bad-args result (same as OpenRouter's bad JSON), not a provider error.
+  if (cand?.finishReason === 'MALFORMED_FUNCTION_CALL') {
+    return { text: '', calls: [{ id: `call_${step}_0`, name: '', argsError: 'malformed function call' }], raw: [], usage: { inputTokens: 0, outputTokens: 0 } };
+  }
   if (cand?.finishReason !== 'STOP') throw new Error(`gemini: finishReason ${cand?.finishReason ?? data?.promptFeedback?.blockReason ?? 'none'}`);
   const raw = cand.content?.parts ?? [];
-  const step = messages.filter((m) => m.role === 'assistant').length + 1;
   const u = data.usageMetadata;
   return {
     text: raw.filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join(''),

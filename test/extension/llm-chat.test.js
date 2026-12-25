@@ -115,5 +115,7 @@ test('chat: errors inside a 200 reply, bad JSON, bad finish reason, fetch errors
     await assert.rejects(call(chat, reply({}), [user], { model: '' }), /model/);
   }
   await assert.rejects(call(gemini, reply({ candidates: [{ finishReason: 'MAX_TOKENS' }] })), /MAX_TOKENS/);
+  const bad = await call(gemini, reply({ candidates: [{ finishReason: 'MALFORMED_FUNCTION_CALL' }] }));
+  assert.deepEqual(bad.calls.map((c) => c.argsError), ['malformed function call']);
   await assert.rejects(call(openrouter, reply(obody({ content: 'a' }, 'length'))), /length/);
 });
